@@ -7,6 +7,7 @@ declare module 'claude-code' {
       isExpanded: boolean
       ticked: string[]
       used: string[]
+      isWorking: boolean
     }
   }
 }

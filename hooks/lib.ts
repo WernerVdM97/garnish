@@ -44,6 +44,53 @@ export function matchNames(wanted: readonly string[], names: readonly string[]) 
   return { found, problems }
 }
 
+// Why a file name cannot be a snippet: /garnish and the names line must be able to say it.
+export function badName(name: string): string | undefined {
+  if (/\p{Cc}/u.test(name)) {
+    return 'control character in the name'
+  }
+
+  if (/\s/.test(name)) {
+    return 'space in the name'
+  }
+
+  if (name.includes(',')) {
+    return 'comma in the name'
+  }
+
+  return name === 'doctor' ? '`doctor` is taken by /garnish' : undefined
+}
+
+// A last line `+ a, b` of known names only, and the text above it.
+export function readNamesLine(text: string, known: readonly string[]) {
+  const trimmed = text.trimEnd()
+  const cut = trimmed.lastIndexOf('\n')
+  const line = trimmed.slice(cut + 1)
+
+  if (!line.startsWith('+ ')) {
+    return undefined
+  }
+
+  const names = line.slice(2).split(',').map(n => n.trim())
+
+  if (!names.every(n => known.includes(n))) {
+    return undefined
+  }
+
+  return { names, body: trimmed.slice(0, Math.max(cut, 0)).trimEnd() }
+}
+
+export function writeNamesLine(body: string, names: readonly string[]): string {
+  const line = `+ ${names.join(', ')}`
+
+  return body === '' ? line : `${body}\n\n${line}`
+}
+
+// Whether `body` stands in `draft` as whole lines.
+export function holdsLines(draft: string, body: string): boolean {
+  return body !== '' && `\n${draft}\n`.includes(`\n${body}\n`)
+}
+
 export function buildContext(snippets: readonly GarnishSnippet[]): string {
   const blocks = snippets.map(
     s => `<snippet name="${s.name.replaceAll('"', '&quot;')}">\n${s.text}\n</snippet>`,
@@ -87,6 +134,8 @@ export function doctorReport(
   entries: readonly Entry[],
   skipped: readonly Skipped[],
 ): string {
+  const shown = (text: string) =>
+    text.replace(/\p{Cc}/gu, c => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`)
   const rows: [string, string, string][] = [
     ['version', 'ok', version],
     ...folders.map((f): [string, string, string] => [f.label, f.isThere ? 'ok' : 'missing', f.path]),
@@ -96,5 +145,5 @@ export function doctorReport(
   const first = Math.max(11, ...rows.map(r => r[0].length + 1))
   const second = Math.max(8, ...rows.map(r => r[1].length + 1))
 
-  return ['doctor', ...rows.map(([a, b, c]) => `${a.padEnd(first)}${b.padEnd(second)} ${c}`)].join('\n')
+  return ['doctor', ...rows.map(([a, b, c]) => `${a.padEnd(first)}${b.padEnd(second)} ${shown(c)}`)].join('\n')
 }

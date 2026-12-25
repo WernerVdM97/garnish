@@ -2,114 +2,60 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type {} from '../types'
-import { buildContext, buttonLabel, buttonWidth, doctorReport, lineCount, matchNames, merge } from './lib'
-import type { Entry, Folder, Found, Skipped } from './lib'
+import { buildContext, holdsLines, matchNames, readNamesLine, writeNamesLine } from './lib'
+import { doctor, readSnippets, why } from './load'
+import type { Loaded } from './load'
+import { drawRow } from './row'
 
 const isOpen = atom({ plugin: 'garnish', key: 'isOpen' } as const, true)
 const isExpanded = atom({ plugin: 'garnish', key: 'isExpanded' } as const, false)
 const ticked = atom({ plugin: 'garnish', key: 'ticked' } as const, [])
 const used = atom({ plugin: 'garnish', key: 'used' } as const, [])
+const isWorking = atom({ plugin: 'garnish', key: 'isWorking' } as const, false)
 
-const MAX_LINES = 3
-const GAP = 2
-
-type Loaded = { entries: Entry[]; folders: Folder[]; skipped: Skipped[] }
+// `added` are the names a queued prompt put on the label line.
+type Queued = { body: string; names: string[]; added: string[] }
 
 // Not in $.state: /clear empties that and raises no session.start.
 let loaded: Loaded = { entries: [], folders: [], skipped: [] }
+// Prompts sent during a turn, which the person can still pull back.
+let queued: Queued[] = []
 
 const snippets = () => loaded.entries.filter(e => e.from !== 'hidden')
+const names = () => snippets().map(s => s.name)
+const unique = (list: readonly string[]) => [...new Set(list)]
 
-const why = (error: unknown) => (error instanceof Error ? error.message : String(error))
-
-async function readFolder($: EngineInterface, folder: Folder, skipped: Skipped[]): Promise<Found[]> {
-  const found: Found[] = []
-
-  try {
-    folder.isThere = await $.fs.exists(folder.path)
-
-    if (!folder.isThere) {
-      return found
-    }
-
-    for (const file of await $.fs.list(folder.path)) {
-      const isFile = file.kind === 'file' || (file.kind === 'other' && file.isLink)
-
-      if (!isFile || file.name.startsWith('.') || !file.name.endsWith('.md')) {
-        continue
-      }
-
-      const path = `${folder.path}/${file.name}`
-
-      try {
-        const text = (await $.fs.read(path)).trim()
-        found.push({ name: file.name.slice(0, -3), text, path })
-      } catch (error) {
-        skipped.push({ path, why: why(error) })
-      }
-    }
-  } catch (error) {
-    skipped.push({ path: folder.path, why: why(error) })
-  }
-
-  return found
-}
-
-async function userFolder($: EngineInterface): Promise<string | undefined> {
-  const xdg = await $.env.get('XDG_CONFIG_HOME')
-
-  if (xdg?.startsWith('/')) {
-    return `${xdg}/garnish/snippets`
-  }
-
-  const home = await $.env.get('HOME')
-
-  return home ? `${home}/.config/garnish/snippets` : undefined
+// The bar draws no plugin name, so ours is said once everywhere.
+function toast($: EngineInterface, text: string) {
+  $.ui.toast(`garnish: ${text}`, { place: 'bar' })
 }
 
 async function load($: EngineInterface) {
-  const skipped: Skipped[] = []
-  const shipped: Folder = { label: 'defaults', path: `${$.plugin.root}/snippets`, isThere: false }
-  const defaults = await readFolder($, shipped, skipped)
-
-  let yours: Found[] = []
-  const own: Folder = { label: 'yours', path: 'HOME is not set', isThere: false }
+  loaded = await readSnippets($)
 
   try {
-    const path = await userFolder($)
-
-    if (path !== undefined) {
-      own.path = path
-      yours = await readFolder($, own, skipped)
-    }
+    const known = names()
+    await update($, ticked, now => now.filter(n => known.includes(n)))
   } catch (error) {
-    skipped.push({ path: 'your folder', why: why(error) })
+    toast($, `could not drop old ticks (${why(error)})`)
   }
 
-  loaded = { entries: merge(defaults, yours), folders: [shipped, own], skipped }
   $.ui.invalidate('ui.render')
 }
 
-async function doctor($: EngineInterface): Promise<string> {
-  let version = 'unknown'
-
-  try {
-    const manifest = await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`)
-    version = String(JSON.parse(manifest).version)
-  } catch {
-    // the report still stands without it
-  }
-
-  return doctorReport(version, loaded.folders, loaded.entries, loaded.skipped)
-}
-
-// The engine puts `garnish: ` before what this returns.
-async function runCommand($: EngineInterface, args: string): Promise<string> {
+// Text comes back for the doctor alone: what a command returns during a turn reaches the model.
+async function runCommand($: EngineInterface, args: string): Promise<string | undefined> {
   const words = args.split(/[\s,]+/).filter(Boolean)
   await load($)
 
   if (words.length === 1 && words[0] === 'doctor') {
-    return doctor($)
+    if (await read($, isWorking)) {
+      toast($, 'a turn is running, try /garnish doctor again when the turn is done')
+
+      return undefined
+    }
+
+    return doctor($, loaded)
   }
 
   const wasOpen = await read($, isOpen)
@@ -117,22 +63,79 @@ async function runCommand($: EngineInterface, args: string): Promise<string> {
   await update($, isOpen, () => opens, { lasts: 'transcript' })
   await update($, isExpanded, () => false)
 
-  if (!opens) {
-    // a tick nobody can see must not go along
+  // a closed row holds no ticks, and /rewind can leave one with some
+  if (!opens || !wasOpen) {
     await update($, ticked, () => [])
-
-    return 'closed'
   }
 
-  const { found, problems } = matchNames(words, snippets().map(s => s.name))
+  if (!opens) {
+    return undefined
+  }
+
+  if (snippets().length === 0) {
+    toast($, 'no snippets to show, see /garnish doctor')
+
+    return undefined
+  }
+
+  const { found, problems } = matchNames(words, names())
 
   if (problems.length > 0) {
-    return `nothing ticked. ${problems.join('; ')}`
+    toast($, `nothing ticked. ${problems.join('; ')}`)
+  } else {
+    await update($, ticked, now => unique([...now, ...found]))
   }
 
-  await update($, ticked, names => [...new Set([...names, ...found])])
+  return undefined
+}
 
-  return found.length > 0 ? `ticked ${found.join(', ')}` : 'open'
+// The ticks of a prompt that did not go out, unless the row has closed since.
+async function giveBack($: EngineInterface, claimed: readonly string[]) {
+  try {
+    if (claimed.length === 0) {
+      return
+    }
+
+    // a read would answer as of before next(e), an update sees what stands now
+    let isStillOpen = false
+    await update(
+      $,
+      isOpen,
+      now => {
+        isStillOpen = now
+
+        return now
+      },
+      { lasts: 'transcript' },
+    )
+
+    if (isStillOpen) {
+      await update($, ticked, now => unique([...claimed, ...now]))
+    }
+  } catch (error) {
+    toast($, `could not tick ${claimed.join(', ')} again (${why(error)})`)
+  }
+}
+
+// A queued prompt pulled back into the box lost its snippets on the way: tick them again.
+async function pullBack($: EngineInterface, draft: string) {
+  // a draft with its names line needs no help, the line is read at submit
+  if (readNamesLine(draft, names())) {
+    return
+  }
+
+  const back = queued.filter(q => holdsLines(draft, q.body))
+
+  if (back.length === 0) {
+    return
+  }
+
+  queued = queued.filter(q => !back.includes(q))
+  const added = back.flatMap(q => q.added)
+  const wasOpen = await read($, isOpen)
+  await update($, ticked, now => unique([...(wasOpen ? now : []), ...back.flatMap(q => q.names)]))
+  await update($, isOpen, () => true, { lasts: 'transcript' })
+  await update($, used, before => before.filter(n => !added.includes(n)), { lasts: 'transcript' })
 }
 
 export const register: Register = on => {
@@ -147,7 +150,7 @@ export const register: Register = on => {
         immediate: true,
       })
     } catch (error) {
-      $.ui.toast(`garnish: /garnish is not available (${why(error)})`)
+      toast($, `/garnish is not available (${why(error)})`)
     }
 
     return next(e)
@@ -156,6 +159,7 @@ export const register: Register = on => {
   // /clear resets $.state, and this is what follows it.
   on('classic.SessionStart', async ($, e, next) => {
     if (e.source === 'clear') {
+      queued = []
       await load($)
     }
 
@@ -163,15 +167,50 @@ export const register: Register = on => {
   })
 
   on('command.run', { command: 'garnish' }, async ($, e) => {
-    let text: string
-
     try {
-      text = await runCommand($, e.args)
+      const text = await runCommand($, e.args)
+
+      return text === undefined ? {} : { text, isTextDisplayOnly: true }
     } catch (error) {
-      text = `failed: ${why(error)}`
+      toast($, `/garnish failed (${why(error)})`)
+
+      return {}
+    }
+  })
+
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      // queued prompts go in together, so none is left to pull back
+      queued = []
+      await update($, isWorking, () => true)
     }
 
-    return { text, isTextDisplayOnly: true }
+    return next(e)
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      // one delivered into this turn raises no turn.start of its own
+      if (e.reason === 'answer') {
+        queued = []
+      }
+
+      await update($, isWorking, () => false)
+    }
+
+    return next(e)
+  })
+
+  on('prompt.change', async ($, e, next) => {
+    if (queued.length > 0 && (e.origin.kind === 'history' || e.origin.kind === 'engine')) {
+      try {
+        await pullBack($, e.text)
+      } catch (error) {
+        toast($, `could not tick the snippets again (${why(error)})`)
+      }
+    }
+
+    return next(e)
   })
 
   on('prompt.submit', async ($, e, next) => {
@@ -182,45 +221,91 @@ export const register: Register = on => {
     }
 
     let input = e
-    let names: string[] = []
+    let claimed: string[] = []
+    let sent: string[] = []
+    let mine: Queued | undefined
 
     try {
-      const wanted = await read($, ticked)
-      const sent = snippets().filter(s => wanted.includes(s.name))
+      const wasOpen = await read($, isOpen)
+      // claimed before next(e), so two prompts cannot both take a tick
+      let held: string[] = []
+      await update($, ticked, now => {
+        held = now
 
-      if (sent.length > 0) {
-        const added = sent.map(s => s.name)
-        // a command's text takes no rewrite
-        const text = e.command ? e.text : `${e.text}\n\n+ ${added.join(', ')}`
-        input = { ...e, text, context: [...(e.context ?? []), buildContext(sent)] }
-        names = added
+        return []
+      })
+      claimed = wasOpen ? held : []
+
+      // a command's text is neither read for a names line nor rewritten
+      const line = e.command ? undefined : readNamesLine(e.text, names())
+      const wanted = [...claimed, ...(line?.names ?? [])]
+      const going = snippets().filter(s => wanted.includes(s.name))
+
+      if (going.length > 0) {
+        sent = going.map(s => s.name)
+        const body = line?.body ?? e.text
+        const text = e.command ? e.text : writeNamesLine(body, sent)
+        input = { ...e, text, context: [...(e.context ?? []), buildContext(going)] }
+
+        if (e.turnId !== undefined) {
+          mine = { body, names: sent, added: [] }
+          queued.push(mine)
+        }
       }
     } catch (error) {
-      $.ui.toast(`garnish: the snippets did not go along (${why(error)})`)
+      sent = []
+      await giveBack($, claimed)
+      toast($, `the snippets did not go along (${why(error)})`)
     }
 
-    const result = await next(input)
+    let result: Awaited<ReturnType<typeof next>>
+
+    try {
+      result = await next(input)
+    } catch (error) {
+      queued = queued.filter(q => q !== mine)
+      await giveBack($, claimed)
+      throw error
+    }
 
     if (result.drop !== undefined) {
+      queued = queued.filter(q => q !== mine)
+      await giveBack($, claimed)
+
       return result
     }
 
     try {
-      if (names.length > 0) {
-        await update($, used, before => [...new Set([...before, ...names])], { lasts: 'transcript' })
-        await update($, ticked, now => now.filter(n => !names.includes(n)))
+      if (sent.length > 0) {
+        let added: string[] = []
+        await update(
+          $,
+          used,
+          before => {
+            added = sent.filter(n => !before.includes(n))
+
+            return [...before, ...added]
+          },
+          { lasts: 'transcript' },
+        )
+
+        if (mine) {
+          mine.added = added
+        }
 
         if (e.command) {
-          $.ui.toast(`garnish: sent with /${e.command.name}: ${names.join(', ')}`)
+          toast($, `sent with /${e.command.name}: ${sent.join(', ')}`)
         }
       }
 
       if (await read($, isOpen)) {
         await update($, isOpen, () => false, { lasts: 'transcript' })
         await update($, isExpanded, () => false)
+        // ticked while the prompt was on its way
+        await update($, ticked, () => [])
       }
     } catch (error) {
-      $.ui.toast(`garnish: could not tidy up after the prompt (${why(error)})`)
+      toast($, `could not tidy up after the prompt (${why(error)})`)
     }
 
     return result
@@ -231,52 +316,6 @@ export const register: Register = on => {
       return next(e)
     }
 
-    const { Box, Button, Text } = $.ui.resolve(e)
-
-    if (!(await read($, isOpen))) {
-      const labels = await read($, used)
-
-      return labels.length > 0 ? <Text dimColor>garnish: {labels.join(' · ')}</Text> : next(e)
-    }
-
-    const names = await read($, ticked)
-    const expanded = await read($, isExpanded)
-    const all = snippets().map((s, i) => ({ name: s.name, hotkey: i < 9 ? String(i + 1) : undefined }))
-
-    if (all.length === 0) {
-      return next(e)
-    }
-
-    const widths = all.map(s => buttonWidth(s.name, s.hotkey))
-    const isShort = !expanded && lineCount(widths, e.props.bodyColumns, GAP) > MAX_LINES
-    const shown = isShort ? all.filter(s => names.includes(s.name)) : all
-
-    return (
-      <Box flexDirection="row" flexWrap="wrap" columnGap={GAP}>
-        {shown.map(s => (
-          <Button
-            key={s.name}
-            plain
-            hotkey={s.hotkey}
-            label={buttonLabel(s.name, names.includes(s.name))}
-            onPress={async () => {
-              await update($, ticked, now =>
-                now.includes(s.name) ? now.filter(n => n !== s.name) : [...now, s.name],
-              )
-            }}
-          />
-        ))}
-        {shown.length < all.length && (
-          <Button
-            key="+more"
-            plain
-            label={`+${all.length - shown.length} more`}
-            onPress={async () => {
-              await update($, isExpanded, () => true)
-            }}
-          />
-        )}
-      </Box>
-    )
+    return (await drawRow($, e, snippets().map(s => s.name))) ?? next(e)
   })
 }

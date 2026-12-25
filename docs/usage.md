@@ -1,6 +1,6 @@
 # Usage
 
-The row of snippets sits above the prompt when a session starts, and again after `/clear`.
+The row of snippets sits above the prompt when a session starts, and again after `/clear`. garnish needs Claude Code 2.1.333 or newer.
 
 ```
 1: [ ] clarify-intent  2: [ ] read-only  3: [x] tree-building  4: [ ] work-autonomously
@@ -8,7 +8,7 @@ The row of snippets sits above the prompt when a session starts, and again after
 
 ## Ticking
 
-- **Digits.** <kbd>1</kbd> to <kbd>9</kbd>, from an empty prompt. While the row is open a message therefore cannot START with one of those digits: type a space first.
+- **Digits.** <kbd>1</kbd> to <kbd>9</kbd>, from an empty prompt. A message can still start with a digit: only a digit followed by a pause (about half a second) ticks, and pasting is safe. To answer a question with just `1`, type a space first.
 - **Mouse.** Click a snippet. In a terminal that needs Claude Code's fullscreen rendering.
 - **Keyboard.** <kbd>Ctrl</kbd> <kbd>x</kbd> <kbd>Tab</kbd> moves to the row, then <kbd>Tab</kbd> to walk it and <kbd>Enter</kbd> to tick.
 
@@ -18,13 +18,13 @@ When the row would need more than 3 lines, only the ticked snippets show, with `
 
 | | |
 | --- | --- |
-| `/garnish` | open the row, or close it. Closing drops the ticks |
+| `/garnish` | open the row, or close it. A closed row holds no ticks |
 | `/garnish NAME...` | open it and tick those. The start of a name is enough if only one snippet starts that way |
 | `/garnish doctor` | what was loaded, and from where |
 
-If one of the names is unknown or ambiguous, nothing is ticked and it says why.
+Opening, closing and ticking print nothing: the row shows what happened. If one of the names is unknown or ambiguous, nothing is ticked and a short notice says why.
 
-`/garnish doctor` answers like this:
+`/garnish doctor` is the one that prints. While Claude is working it prints nothing, because the text would reach the model: a notice asks you to run it again when the turn is done. It answers like this:
 
 ```
 garnish: doctor
@@ -38,7 +38,7 @@ tree-building     hidden             /home/you/.config/garnish/snippets/tree-bui
 work-autonomously default            /home/you/.claude/plugins/cache/garnish/garnish/0.1.0/snippets/work-autonomously.md
 ```
 
-A file that could not be read is listed at the end as `skipped`.
+A file that could not be read, or whose name cannot be used ([the rules](snippets.md#the-rules)), is listed at the end as `skipped`, with the reason.
 
 ## What is sent
 
@@ -50,9 +50,15 @@ how does login work?
 + read-only
 ```
 
-The text of the snippet goes with it as hidden context, after your message, marked as instructions that apply as if you had typed them there.
+The blank line before `+` is in the text that is sent. The terminal draws your message without it.
 
-A slash command gets the text too, but no `+` line: a short notice says what went along.
+The text of the snippet goes with it as hidden context, just BEFORE your message, marked as instructions that apply as if you had typed them there.
+
+**The `+` line is the truth.** When the last line of a message is `+` and names that are ALL loaded snippets, those snippets go along, ticked or not. So a message that comes back into the box (Esc, `/rewind`, the arrow keys) keeps them, and you can type the line yourself. A line with any other name is ordinary text.
+
+If you pull a queued message back to edit it, the row opens again with its snippets ticked.
+
+A slash command gets the text of the ticked snippets too, but no `+` line: a short notice says what went along. `/compact`, and commands that run as a separate agent (a fork), take no snippets: the ticks stay.
 
 ## Afterwards
 
@@ -62,7 +68,9 @@ The row closes and leaves a dim line with the names you have used:
 garnish: read-only
 ```
 
-Those are labels only. A snippet is sent ONCE, never again on its own. Its text stays in the conversation, like anything else you said. To send it again, `/garnish read-only`.
+Those are labels only. A snippet is sent ONCE, never again on its own (a message that carries the `+` line counts as asking for it). Its text stays in the conversation, like anything else you said. To send it again, `/garnish read-only`.
+
+Ticks count only while the row is open. Whatever closes it, a send or `/garnish`, drops the ticks that did not go.
 
 Only your own prompts use up ticks, typed here or through a bridged session. Messages from elsewhere leave them alone.
 

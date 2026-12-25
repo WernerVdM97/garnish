@@ -20,7 +20,7 @@ test('/garnish closes and reopens; closing drops the ticks', async ($, on) => {
   const ui = await band($)
   await ui.press({ key: 'read-only' })
 
-  expect((await garnish($)).isTextDisplayOnly).toBe(true)
+  expect(await garnish($)).toEqual({})
   expect(await labels(ui)).toEqual([])
   await submit($, 'go')
   expect(w.submitted[0]?.context).toBeUndefined()
@@ -41,14 +41,16 @@ test('names match in full or by a unique start', async ($, on) => {
 })
 
 test('an unknown or ambiguous name ticks nothing and is reported', async ($, on) => {
-  world(on, { defaults: { 'read-a.md': 'a', 'read-b.md': 'b', 'tree.md': 'c' } })
+  const w = world(on, { defaults: { 'read-a.md': 'a', 'read-b.md': 'b', 'tree.md': 'c' } })
   await start($)
   const ui = await band($)
   const { text } = await garnish($, 'tree read nope')
+  const [toast] = w.toasts
 
-  expect(text).toMatch(/^nothing ticked\. /)
-  expect(text).toContain('ambiguous: read (read-a, read-b)')
-  expect(text).toContain('unknown: nope')
+  expect(text).toBeUndefined()
+  expect(toast).toMatch(/^garnish: nothing ticked\. /)
+  expect(toast).toContain('ambiguous: read (read-a, read-b)')
+  expect(toast).toContain('unknown: nope')
   expect(await labels(ui)).not.toContain('[x] tree')
   await ui.unmount()
 })
@@ -85,6 +87,71 @@ test('a survey has the band', async ($, on) => {
   await start($)
   const ui = await band($, { hasSurvey: true })
 
-  expect((await ui.find({ type: 'Text' }))?.text).toBe('engine')
+  expect(await labels(ui)).toEqual([])
   await ui.unmount()
+})
+
+test('opening, ticking and closing return no text', async ($, on) => {
+  const w = world(on)
+  await start($)
+
+  for (const args of ['', '', 'read']) {
+    expect(await garnish($, args)).toEqual({})
+  }
+
+  expect(w.toasts).toEqual([])
+})
+
+test('a row with nothing to show is said in a toast on the bar', async ($, on) => {
+  const w = world(on, { defaults: {} })
+  await start($)
+  await garnish($)
+  await garnish($)
+
+  expect(w.toasts).toEqual(['garnish: no snippets to show, see /garnish doctor'])
+  expect(w.places).toEqual(['bar'])
+})
+
+test('a failing command is said in a toast', async ($, on) => {
+  const w = world(on)
+  on('state.get', () => ({ deny: 'broken' }))
+  await start($)
+
+  expect(await garnish($, 'read')).toEqual({})
+  expect(w.toasts.join()).toContain('/garnish failed')
+})
+
+test('the command is registered to run at once', async ($, on) => {
+  const w = world(on)
+  await start($)
+
+  expect(w.commands).toEqual([{ name: 'garnish', immediate: true }])
+})
+
+test('the expanded row is short again after a send or a /garnish', async ($, on) => {
+  world(on, { defaults: MANY })
+  await start($)
+  const ui = await band($, { bodyColumns: 36 })
+
+  await ui.press({ key: '+more' })
+  await submit($, 'go')
+  await garnish($)
+  expect(await labels(ui)).toEqual(['+12 more'])
+
+  await ui.press({ key: '+more' })
+  await garnish($, 'snippet-00')
+  expect(await labels(ui)).toEqual(['[x] snippet-00', '+11 more'])
+  await ui.unmount()
+})
+
+test('four lines are collapsed, and the digits and the gaps count', async ($, on) => {
+  world(on, { defaults: MANY })
+  await start($)
+
+  // four lines at both widths: three without the digits at 62, without the gaps at 72
+  for (const bodyColumns of [62, 72]) {
+    const ui = await band($, { bodyColumns })
+    expect(await labels(ui)).toEqual(['+12 more'])
+    await ui.unmount()
+  }
 })

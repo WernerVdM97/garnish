@@ -21,6 +21,14 @@ class ManifestTest(unittest.TestCase):
     (entry,) = json.loads(read(".claude-plugin", "marketplace.json"))["plugins"]
     self.assertEqual((entry["name"], entry["version"]), (plugin["name"], plugin["version"]))
 
+  def test_the_minimum_version_is_the_same_everywhere(self):
+    engines = json.loads(read(".claude-plugin", "plugin.json"))["engines"]["claude-code"]
+    least = re.fullmatch(r">=(\d+\.\d+\.\d+)", engines).group(1)
+    readme = read("README.md")
+    self.assertEqual(re.findall(r"Claude Code (\S+) or (?:later|newer)", readme), [least, least])
+    self.assertEqual(re.findall(r"claude%20code-([\d.]+)%2B", readme), [least])
+    self.assertEqual(re.findall(r"Claude Code (\S+) or newer", read("docs", "usage.md")), [least])
+
 
 class LinkTest(unittest.TestCase):
   def test_every_relative_link_and_image_resolves(self):

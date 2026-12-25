@@ -7,7 +7,7 @@
 The two sentences you keep typing, one keypress away.<br>
 Season to taste.
 
-<img alt="Claude Code 2.1.323 or later" src="https://img.shields.io/badge/claude%20code-2.1.323%2B-89b4fa?style=flat-square&labelColor=1e1e2e">
+<img alt="Claude Code 2.1.333 or later" src="https://img.shields.io/badge/claude%20code-2.1.333%2B-89b4fa?style=flat-square&labelColor=1e1e2e">
 <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-a6e3a1?style=flat-square&labelColor=1e1e2e">
 <img alt="Runs on macOS and Linux" src="https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Linux-cba6f7?style=flat-square&labelColor=1e1e2e">
 <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-fab387?style=flat-square&labelColor=1e1e2e"></a>
@@ -64,11 +64,11 @@ Or inside Claude Code:
 /plugin install garnish --marketplace WernerVdM97/garnish
 ```
 
-Then start a new session. Needs Claude Code 2.1.323 or newer.
+Then start a new session. Needs Claude Code 2.1.333 or newer.
 
 | | |
 | --- | --- |
-| Update | `claude plugin update garnish@garnish` |
+| Update | `claude plugin update garnish@garnish`, then a new session or `/reload-plugins` |
 | Uninstall | `claude plugin uninstall garnish@garnish` |
 
 Your snippets stay where they are.

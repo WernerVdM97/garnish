@@ -120,3 +120,53 @@ test('doctor says a folder is missing', async ($, on) => {
   expect((await garnish($, 'doctor')).text).toMatch(/^yours +missing +\/h\//m)
   expect((await garnish($, 'doctor')).text).toMatch(/^read-only +default +\//m)
 })
+
+test('a tick whose snippet is gone is dropped at the next load', async ($, on) => {
+  const w = world(on, { yours: { 'mine.md': 'M' } })
+  await start($)
+  await garnish($, 'mine')
+  w.yours = {}
+  await garnish($, 'doctor')
+  w.yours = { 'mine.md': 'M' }
+  await garnish($, 'doctor')
+  await submit($, 'go')
+
+  expect(w.submitted[0]).toEqual({ text: 'go', context: undefined })
+})
+
+test('names that cannot be ticked are skipped, with the reason', async ($, on) => {
+  const w = world(on, {
+    yours: { 'doctor.md': 'T', 'my snippet.md': 'T', 'a,b.md': 'T', 'a\x1b[31mb.md': 'T', 'c\nd.md': 'T' },
+  })
+  await start($)
+  const ui = await band($)
+  const { text } = await garnish($, 'doctor')
+
+  expect(await labels(ui)).toEqual(['[ ] clarify-intent', '[ ] read-only'])
+  expect(text).toMatch(/^skipped +unread +.*\/doctor\.md: .*taken/m)
+  expect(text).toMatch(/^skipped +unread +.*\/my snippet\.md: .*space/m)
+  expect(text).toMatch(/^skipped +unread +.*\/a,b\.md: .*comma/m)
+  expect(text).toMatch(/^skipped +unread +.*\/a\\x1b\[31mb\.md: .*control/m)
+  expect(text).toMatch(/^skipped +unread +.*\/c\\x0ad\.md: .*control/m)
+  expect(text).not.toContain('\x1b')
+  await ui.unmount()
+})
+
+test('an empty default is not on the row, and a quote in a name is escaped', async ($, on) => {
+  const w = world(on, { defaults: { 'blank.md': ' \n', 'a"b.md': 'Q' } })
+  await start($)
+  const ui = await band($)
+
+  expect(await labels(ui)).toEqual(['[ ] a"b'])
+  await ui.press({ key: 'a"b' })
+  await submit($, 'go')
+  expect(w.submitted[0]?.context?.[0]).toContain('<snippet name="a&quot;b">')
+  await ui.unmount()
+})
+
+test('a folder that cannot be listed is reported', async ($, on) => {
+  world(on, { yours: {}, locked: YOURS })
+  await start($)
+
+  expect((await garnish($, 'doctor')).text).toMatch(/^skipped +unread +.*garnish\/snippets: .*EPERM/m)
+})

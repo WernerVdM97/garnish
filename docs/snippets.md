@@ -9,6 +9,7 @@ One Markdown file is one snippet. Yours live in `~/.config/garnish/snippets/`, o
 - An empty file hides the snippet of that name.
 - Symlinked files work, so snippets can live in your dotfiles.
 - Other files, hidden files and subfolders are ignored.
+- A name has no spaces, commas or control characters, and `doctor` is taken by the command. Such a file gets no box, and `/garnish doctor` lists it as skipped.
 - The row is sorted by name, and the first nine get the digits.
 - `/garnish` reads the folders again, so an edit does not need a new session. It also closes an open row: run it twice, or use `/garnish NAME`.
 
@@ -43,5 +44,5 @@ To hide a default you never use:
 - Say when it applies. "This is a bug fix" helps Claude weigh the rest.
 - Use CAPS for what REALLY matters, and only for that.
 - One situation per snippet. Two ticks beat one snippet that does both.
-- Keep names short and without spaces. They have to fit on the row and you may type them after `/garnish`.
+- Keep names short. They have to fit on the row and you may type them after `/garnish`.
 - If it applies every time, it is not garnish. Put it in `CLAUDE.md`.

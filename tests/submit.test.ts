@@ -1,6 +1,23 @@
 import { expect, test } from 'claude-code/testing'
 
-import { band, garnish, labels, start, submit, world } from './kit'
+import { band, garnish, labels, start, submit, until, world } from './kit'
+import type { On } from 'claude-code'
+
+// What /rewind does: the row reads as closed again while the ticks stay.
+function rewinder(on: On) {
+  const past = { isClosed: false, isOpen: false }
+  on('state.get', async (_, e, next) => {
+    const found = await next(e)
+
+    if (!(past.isClosed || past.isOpen) || e.key !== 'isOpen' || found.value === undefined) {
+      return found
+    }
+
+    return { value: { ...found.value, value: past.isOpen } }
+  })
+
+  return past
+}
 
 test('a plain prompt gets one context entry and the names', async ($, on) => {
   const w = world(on)
@@ -104,5 +121,193 @@ test('used names are listed once, and state is kept with the transcript', async 
   const kept = w.writes.filter(x => x.key === 'isOpen' || x.key === 'used')
   expect(kept.length).toBeGreaterThan(0)
   expect(kept.every(x => x.lasts === 'transcript')).toBe(true)
+  await ui.unmount()
+})
+
+test('a names line that came back takes its snippets again, written once', async ($, on) => {
+  const w = world(on)
+  await start($)
+  await submit($, 'slow question\n\n+ read-only')
+
+  expect(w.submitted[0]?.text).toBe('slow question\n\n+ read-only')
+  expect(w.submitted[0]?.context?.[0]).toContain('<snippet name="read-only">')
+})
+
+test('the names line and the ticks are joined into one line', async ($, on) => {
+  const w = world(on)
+  await start($)
+  await garnish($, 'clarify')
+  await submit($, 'go\n+ read-only\n')
+
+  expect(w.submitted[0]?.text).toBe('go\n\n+ clarify-intent, read-only')
+  expect(w.submitted[0]?.context?.[0]).toContain('<snippet name="clarify-intent">')
+  expect(w.submitted[0]?.context?.[0]).toContain('<snippet name="read-only">')
+})
+
+test('a names line typed alone counts, with the row closed too', async ($, on) => {
+  const w = world(on)
+  await start($)
+  await garnish($)
+  await submit($, '+ read-only, clarify-intent')
+
+  expect(w.submitted[0]?.text).toBe('+ clarify-intent, read-only')
+  expect(w.submitted[0]?.context).toHaveLength(1)
+})
+
+test('a line with an unknown name is ordinary text', async ($, on) => {
+  const w = world(on)
+  await start($)
+
+  for (const text of ['go\n\n+ read-only, milk', 'go\n+ read', 'go\n+ read-only,', '+ read-only\nand more']) {
+    await submit($, text)
+    expect(w.submitted.at(-1)).toEqual({ text, context: undefined })
+  }
+})
+
+test('the names line of a command is left alone', async ($, on) => {
+  const w = world(on)
+  await start($)
+  await submit($, '/review x\n+ read-only', 'composer', { name: 'review', args: 'x' })
+
+  expect(w.submitted[0]).toEqual({ text: '/review x\n+ read-only', context: undefined })
+})
+
+test('another mod\'s context is kept', async ($, on) => {
+  const w = world(on)
+  await start($)
+  await garnish($, 'read')
+  await $.prompt.submit({ text: 'go', context: ['theirs'], origin: { kind: 'composer' }, wait: false } as never)
+
+  expect(w.submitted[0]?.context?.[0]).toBe('theirs')
+  expect(w.submitted[0]?.context).toHaveLength(2)
+})
+
+test('the ticks of a closed row do not go along and do not come back', async ($, on) => {
+  const past = rewinder(on)
+  const w = world(on)
+  await start($)
+  await garnish($, 'read')
+  past.isClosed = true
+  await submit($, 'go')
+  past.isClosed = false
+  await garnish($)
+  await garnish($)
+  const ui = await band($)
+
+  expect(w.submitted[0]).toEqual({ text: 'go', context: undefined })
+  expect(await labels(ui)).toEqual(['[ ] clarify-intent', '[ ] read-only'])
+  await ui.unmount()
+})
+
+test('opening a closed row by name drops the ticks it held', async ($, on) => {
+  const past = rewinder(on)
+  world(on)
+  await start($)
+  await garnish($, 'read')
+  past.isClosed = true
+  await garnish($, 'clarify')
+  past.isClosed = false
+  const ui = await band($)
+
+  expect(await labels(ui)).toEqual(['[x] clarify-intent', '[ ] read-only'])
+  await ui.unmount()
+})
+
+test('two prompts close together take a tick once', async ($, on) => {
+  const waiting: (() => void)[] = []
+  const w = world(on, { waiting })
+  await start($)
+  await garnish($, 'read')
+  const one = submit($, 'one')
+  const two = submit($, 'two')
+  await until(() => waiting.length === 2)
+  waiting.forEach(go => go())
+  await one
+  await two
+
+  expect(w.submitted.filter(s => s.context).length).toBe(1)
+})
+
+test('a tick made while a prompt is on its way goes with the row', async ($, on) => {
+  const waiting: (() => void)[] = []
+  const w = world(on, { waiting })
+  await start($)
+  const ui = await band($)
+  const one = submit($, 'one')
+  await until(() => waiting.length === 1)
+  await ui.press({ key: 'read-only' })
+  waiting[0]!()
+  await one
+  w.waiting = undefined
+  await submit($, 'two')
+
+  expect(w.submitted[1]).toEqual({ text: 'two', context: undefined })
+  await garnish($)
+  expect(await labels(ui)).toContain('[ ] read-only')
+  await ui.unmount()
+})
+
+test('a prompt that failed beneath keeps its ticks', async ($, on) => {
+  const w = world(on)
+  await start($)
+  await garnish($, 'read')
+  w.fails = true
+  await submit($, 'go').catch(() => {})
+  const ui = await band($)
+
+  expect(await labels(ui)).toContain('[x] read-only')
+  await ui.unmount()
+})
+
+// A rewind can open a closed row again, so what closed it must have cleared it.
+for (const how of ['a send', '/garnish', 'a drop after /garnish']) {
+  test(`no tick is left after ${how}`, async ($, on) => {
+    const past = rewinder(on)
+    const waiting: (() => void)[] = []
+    const w = world(on)
+    await start($)
+    const ui = await band($)
+    await ui.press({ key: 'read-only' })
+
+    if (how === '/garnish') {
+      await garnish($)
+    } else {
+      w.waiting = waiting
+      w.drop = how === 'a send' ? undefined : 'no'
+      const one = submit($, 'one')
+      await until(() => waiting.length === 1)
+
+      if (how === 'a send') {
+        await ui.press({ key: 'clarify-intent' })
+      } else {
+        await garnish($)
+      }
+
+      waiting[0]!()
+      await one
+    }
+
+    past.isOpen = true
+    const again = await band($)
+    expect(await labels(again)).toEqual(['[ ] clarify-intent', '[ ] read-only'])
+    await again.unmount()
+    await ui.unmount()
+  })
+}
+
+test('a send leaves the expanded row short again', async ($, on) => {
+  const past = rewinder(on)
+  world(on, {
+    defaults: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`snippet-${i + 10}.md`, 'x'])),
+  })
+  await start($)
+  const ui = await band($, { bodyColumns: 36 })
+  await ui.press({ key: '+more' })
+  await submit($, 'go')
+  past.isOpen = true
+  const again = await band($, { bodyColumns: 36 })
+
+  expect(await labels(again)).toEqual(['+12 more'])
+  await again.unmount()
   await ui.unmount()
 })
