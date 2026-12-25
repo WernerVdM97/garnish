@@ -5,29 +5,6 @@ import { band, changed, garnish, labels, start, submit, turnEnd, turnStart, worl
 
 const MID = 't1'
 
-test('during a turn doctor returns no text, and a toast says when', async ($, on) => {
-  const w = world(on)
-  await start($)
-  await turnStart($)
-
-  expect(await garnish($, 'doctor')).toEqual({})
-  expect(w.toasts.join()).toContain('when the turn is done')
-
-  await turnEnd($, MID, 'aborted')
-  expect((await garnish($, 'doctor')).text).toContain('doctor')
-})
-
-test('a subagent\'s turn is not the person\'s', async ($, on) => {
-  world(on)
-  await start($)
-  await turnStart($, 'sub', 'agent-1')
-  expect((await garnish($, 'doctor')).text).toContain('doctor')
-
-  await turnStart($)
-  await turnEnd($, 'sub', 'answer', 'agent-1')
-  expect(await garnish($, 'doctor')).toEqual({})
-})
-
 for (const kind of ['engine', 'history']) {
   test(`a queued prompt pulled back (${kind}) has its ticks again`, async ($, on) => {
     const w = world(on)
@@ -77,9 +54,10 @@ test('several pulled back at once have all their ticks', async ($, on) => {
   await ui.unmount()
 })
 
+// the turn a queued prompt starts carries what was written for it
 const forgotten: [string, ($: Engine) => Promise<unknown>][] = [
-  ['the next turn starts', $ => turnStart($, 't2')],
-  ['the turn answers, having taken it in', $ => turnEnd($)],
+  ['its own turn starts', $ => turnStart($, 't2', 'queued\n\n+ read-only')],
+  ['a turn starts with it last', $ => turnStart($, 't2', 'before\nqueued\n\n+ read-only')],
   ['/clear', $ => $.classic.SessionStart({ source: 'clear' })],
 ]
 
@@ -99,18 +77,90 @@ for (const [when, happen] of forgotten) {
   })
 }
 
-test('an interrupted turn does not forget it', async ($, on) => {
+const kept: [string, ($: Engine) => Promise<unknown>][] = [
+  ['the turn answers', $ => turnEnd($)],
+  ['the turn is interrupted', $ => turnEnd($, MID, 'aborted')],
+  ['a command queued ahead of it has its turn', $ => turnStart($, 't2', '/hi')],
+  ['a subagent is given the same words', $ => turnStart($, 'sub', 'queued\n\n+ read-only', 'agent-1')],
+]
+
+for (const [when, happen] of kept) {
+  test(`a queued prompt is remembered when ${when}`, async ($, on) => {
+    world(on)
+    await start($)
+    await turnStart($)
+    await garnish($, 'read')
+    await submit($, 'queued', 'composer', undefined, MID)
+    await happen($)
+    await changed($, 'queued')
+    const ui = await band($)
+
+    expect(await labels(ui)).toContain('[x] read-only')
+    await ui.unmount()
+  })
+}
+
+test('a turn forgets the prompts before its own, not those after', async ($, on) => {
   world(on)
   await start($)
   await turnStart($)
+
+  for (const [name, text] of [['clarify', 'one'], ['read', 'two'], ['clarify', 'three']]) {
+    await garnish($, name!)
+    await submit($, text!, 'composer', undefined, MID)
+  }
+
+  await turnStart($, 't2', 'two\n\n+ read-only')
+  await changed($, 'one\ntwo')
+  const ui = await band($)
+  expect(await labels(ui)).toEqual([])
+
+  await changed($, 'three')
+  expect(await labels(ui)).toEqual(['[x] clarify-intent', '[ ] read-only'])
+  await ui.unmount()
+})
+
+test('no more than 20 are remembered, the oldest going first', async ($, on) => {
+  world(on)
+  await start($)
+
+  for (let i = 1; i <= 21; i++) {
+    await garnish($, 'read')
+    await submit($, `prompt ${i}`, 'composer', undefined, MID)
+  }
+
+  const ui = await band($)
+  await changed($, 'prompt 1')
+  expect(await labels(ui)).toEqual([])
+
+  await changed($, 'prompt 2')
+  expect(await labels(ui)).toContain('[x] read-only')
+  await ui.unmount()
+})
+
+test('a prompt sent before its turn showed is remembered too', async ($, on) => {
+  world(on)
+  await start($)
   await garnish($, 'read')
-  await submit($, 'queued', 'composer', undefined, MID)
-  await turnEnd($, MID, 'aborted')
-  await changed($, 'queued')
+  await submit($, 'go')
+  await changed($, 'go')
   const ui = await band($)
 
   expect(await labels(ui)).toContain('[x] read-only')
   await ui.unmount()
+})
+
+test('pulled back with a typed + line last, the others keep their snippets', async ($, on) => {
+  const w = world(on)
+  await start($)
+  await turnStart($)
+  await garnish($, 'clarify')
+  await submit($, 'one', 'composer', undefined, MID)
+  await submit($, 'two\n\n+ read-only', 'composer', undefined, MID)
+  await changed($, 'one\ntwo\n\n+ read-only')
+  await submit($, 'one\ntwo\n\n+ read-only', 'composer', undefined, MID)
+
+  expect(w.submitted.at(-1)?.text).toBe('one\ntwo\n\n+ clarify-intent, read-only')
 })
 
 test('other drafts leave the row closed', async ($, on) => {
@@ -130,12 +180,34 @@ test('other drafts leave the row closed', async ($, on) => {
   await ui.unmount()
 })
 
-test('a prompt that starts its own turn is not remembered', async ($, on) => {
+// a slash command's turn carries markup, not what was typed
+const markup = (name: string, args = '') =>
+  `<command-message>${name}</command-message>\n<command-name>/${name}</command-name>` +
+  (args ? `\n<command-args>${args}</command-args>` : '')
+
+for (const args of ['', 'x y']) {
+  test(`a queued command is forgotten when its own turn starts (args: ${args || 'none'})`, async ($, on) => {
+    world(on)
+    await start($)
+    const typed = args ? `/hi ${args}` : '/hi'
+    await turnStart($)
+    await garnish($, 'read')
+    await submit($, typed, 'composer', { name: 'hi', args }, MID)
+    await turnStart($, 't2', markup('hi', args))
+    await changed($, typed, 'history')
+    const ui = await band($)
+
+    expect(await labels(ui)).toEqual([])
+    await ui.unmount()
+  })
+}
+
+test('a command sent while idle is not remembered', async ($, on) => {
   world(on)
   await start($)
   await garnish($, 'read')
-  await submit($, 'go')
-  await changed($, 'go')
+  await submit($, '/hi', 'composer', { name: 'hi', args: '' })
+  await changed($, '/hi', 'history')
   const ui = await band($)
 
   expect(await labels(ui)).toEqual([])

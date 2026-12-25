@@ -20,11 +20,11 @@ When the row would need more than 3 lines, only the ticked snippets show, with `
 | --- | --- |
 | `/garnish` | open the row, or close it. A closed row holds no ticks |
 | `/garnish NAME...` | open it and tick those. The start of a name is enough if only one snippet starts that way |
-| `/garnish doctor` | what was loaded, and from where |
+| `/garnish-doctor` | what was loaded, and from where |
 
 Opening, closing and ticking print nothing: the row shows what happened. If one of the names is unknown or ambiguous, nothing is ticked and a short notice says why.
 
-`/garnish doctor` is the one that prints. While Claude is working it prints nothing, because the text would reach the model: a notice asks you to run it again when the turn is done. It answers like this:
+`/garnish-doctor` is the one that prints. Typed while Claude is working it waits for the turn to end, so that the report stays out of what the model reads. It answers like this:
 
 ```
 garnish: doctor
@@ -70,7 +70,7 @@ garnish: read-only
 
 Those are labels only. A snippet is sent ONCE, never again on its own (a message that carries the `+` line counts as asking for it). Its text stays in the conversation, like anything else you said. To send it again, `/garnish read-only`.
 
-Ticks count only while the row is open. Whatever closes it, a send or `/garnish`, drops the ticks that did not go.
+Ticks count only while the row is open, and closing it with `/garnish` drops them. A snippet you tick while a message is still on its way does not go with that one: the row stays open with it, for the next.
 
 Only your own prompts use up ticks, typed here or through a bridged session. Messages from elsewhere leave them alone.
 

@@ -108,7 +108,7 @@ test('a row with nothing to show is said in a toast on the bar', async ($, on) =
   await garnish($)
   await garnish($)
 
-  expect(w.toasts).toEqual(['garnish: no snippets to show, see /garnish doctor'])
+  expect(w.toasts).toEqual(['garnish: no snippets to show, see /garnish-doctor'])
   expect(w.places).toEqual(['bar'])
 })
 
@@ -121,11 +121,11 @@ test('a failing command is said in a toast', async ($, on) => {
   expect(w.toasts.join()).toContain('/garnish failed')
 })
 
-test('the command is registered to run at once', async ($, on) => {
+test('/garnish runs at once, /garnish-doctor waits for the turn', async ($, on) => {
   const w = world(on)
   await start($)
 
-  expect(w.commands).toEqual([{ name: 'garnish', immediate: true }])
+  expect(w.commands).toEqual([{ name: 'garnish', immediate: true }, { name: 'garnish-doctor' }])
 })
 
 test('the expanded row is short again after a send or a /garnish', async ($, on) => {

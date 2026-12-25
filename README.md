@@ -83,7 +83,7 @@ The row sits above the prompt when a session starts. Tick, write your message, s
 | click | the same |
 | `/garnish` | open or close the row |
 | `/garnish read tree` | tick by the start of a name |
-| `/garnish doctor` | what was loaded, and from where |
+| `/garnish-doctor` | what was loaded, and from where |
 
 Four snippets come in the box:
 

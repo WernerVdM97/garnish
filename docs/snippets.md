@@ -9,7 +9,7 @@ One Markdown file is one snippet. Yours live in `~/.config/garnish/snippets/`, o
 - An empty file hides the snippet of that name.
 - Symlinked files work, so snippets can live in your dotfiles.
 - Other files, hidden files and subfolders are ignored.
-- A name has no spaces, commas or control characters, and `doctor` is taken by the command. Such a file gets no box, and `/garnish doctor` lists it as skipped.
+- A name has no spaces, commas or control characters. Such a file gets no box, and `/garnish-doctor` lists it as skipped.
 - The row is sorted by name, and the first nine get the digits.
 - `/garnish` reads the folders again, so an edit does not need a new session. It also closes an open row: run it twice, or use `/garnish NAME`.
 

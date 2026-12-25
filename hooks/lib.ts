@@ -54,11 +54,7 @@ export function badName(name: string): string | undefined {
     return 'space in the name'
   }
 
-  if (name.includes(',')) {
-    return 'comma in the name'
-  }
-
-  return name === 'doctor' ? '`doctor` is taken by /garnish' : undefined
+  return name.includes(',') ? 'comma in the name' : undefined
 }
 
 // A last line `+ a, b` of known names only, and the text above it.
@@ -84,6 +80,24 @@ export function writeNamesLine(body: string, names: readonly string[]): string {
   const line = `+ ${names.join(', ')}`
 
   return body === '' ? line : `${body}\n\n${line}`
+}
+
+// A slash command's turn carries markup: what was typed, or the text as it is.
+export function typedText(turn: string): string {
+  const name = turn.startsWith('<command-') ? /<command-name>([^<]*)<\/command-name>/.exec(turn)?.[1] : undefined
+
+  if (name === undefined) {
+    return turn
+  }
+
+  const args = /<command-args>([\s\S]*)<\/command-args>/.exec(turn)?.[1]
+
+  return args ? `${name} ${args}` : name
+}
+
+// Whether `text` ends in `tail` as whole lines.
+export function endsWithLines(text: string, tail: string): boolean {
+  return `\n${text.trimEnd()}`.endsWith(`\n${tail.trimEnd()}`)
 }
 
 // Whether `body` stands in `draft` as whole lines.

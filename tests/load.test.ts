@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { band, garnish, labels, start, submit, world, YOURS } from './kit'
+import { band, doctor, garnish, labels, start, submit, world, YOURS } from './kit'
 
 test('the picker is open at the start, sorted, one button per snippet', async ($, on) => {
   world(on)
@@ -98,7 +98,7 @@ test('doctor reports folders, sources and skipped files, for display only', asyn
     yours: { 'read-only.md': 'MINE', 'clarify-intent.md': '', 'broken.md': null, 'own.md': 'O' },
   })
   await start($)
-  const { text, isTextDisplayOnly } = await garnish($, 'doctor')
+  const { text, isTextDisplayOnly } = await doctor($)
 
   expect(isTextDisplayOnly).toBe(true)
   // the engine puts `garnish: ` before the first line
@@ -117,8 +117,8 @@ test('doctor says a folder is missing', async ($, on) => {
   world(on)
   await start($)
 
-  expect((await garnish($, 'doctor')).text).toMatch(/^yours +missing +\/h\//m)
-  expect((await garnish($, 'doctor')).text).toMatch(/^read-only +default +\//m)
+  expect((await doctor($)).text).toMatch(/^yours +missing +\/h\//m)
+  expect((await doctor($)).text).toMatch(/^read-only +default +\//m)
 })
 
 test('a tick whose snippet is gone is dropped at the next load', async ($, on) => {
@@ -126,9 +126,9 @@ test('a tick whose snippet is gone is dropped at the next load', async ($, on) =
   await start($)
   await garnish($, 'mine')
   w.yours = {}
-  await garnish($, 'doctor')
+  await doctor($)
   w.yours = { 'mine.md': 'M' }
-  await garnish($, 'doctor')
+  await doctor($)
   await submit($, 'go')
 
   expect(w.submitted[0]).toEqual({ text: 'go', context: undefined })
@@ -136,14 +136,13 @@ test('a tick whose snippet is gone is dropped at the next load', async ($, on) =
 
 test('names that cannot be ticked are skipped, with the reason', async ($, on) => {
   const w = world(on, {
-    yours: { 'doctor.md': 'T', 'my snippet.md': 'T', 'a,b.md': 'T', 'a\x1b[31mb.md': 'T', 'c\nd.md': 'T' },
+    yours: { 'my snippet.md': 'T', 'a,b.md': 'T', 'a\x1b[31mb.md': 'T', 'c\nd.md': 'T' },
   })
   await start($)
   const ui = await band($)
-  const { text } = await garnish($, 'doctor')
+  const { text } = await doctor($)
 
   expect(await labels(ui)).toEqual(['[ ] clarify-intent', '[ ] read-only'])
-  expect(text).toMatch(/^skipped +unread +.*\/doctor\.md: .*taken/m)
   expect(text).toMatch(/^skipped +unread +.*\/my snippet\.md: .*space/m)
   expect(text).toMatch(/^skipped +unread +.*\/a,b\.md: .*comma/m)
   expect(text).toMatch(/^skipped +unread +.*\/a\\x1b\[31mb\.md: .*control/m)
@@ -168,5 +167,25 @@ test('a folder that cannot be listed is reported', async ($, on) => {
   world(on, { yours: {}, locked: YOURS })
   await start($)
 
-  expect((await garnish($, 'doctor')).text).toMatch(/^skipped +unread +.*garnish\/snippets: .*EPERM/m)
+  expect((await doctor($)).text).toMatch(/^skipped +unread +.*garnish\/snippets: .*EPERM/m)
+})
+
+test('doctor is an ordinary snippet name', async ($, on) => {
+  const w = world(on, { yours: { 'doctor.md': 'D' } })
+  await start($)
+  await garnish($, 'doctor')
+  await submit($, 'go')
+
+  expect(w.submitted[0]?.text).toBe('go\n\n+ doctor')
+})
+
+test('/garnish-doctor itself takes no ticks', async ($, on) => {
+  const w = world(on)
+  await start($)
+  await garnish($, 'read')
+  await submit($, '/garnish-doctor', 'composer', { name: 'garnish-doctor', args: '' })
+  await submit($, 'go')
+
+  expect(w.submitted[0]).toEqual({ text: '/garnish-doctor', context: undefined })
+  expect(w.submitted[1]?.text).toBe('go\n\n+ read-only')
 })

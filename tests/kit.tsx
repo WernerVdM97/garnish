@@ -25,6 +25,8 @@ export type World = {
   fails?: boolean
   // a folder that is there and cannot be listed
   locked?: string
+  // the key whose next write fails, once
+  denies?: string
   // holds each prompt on its way until the test lets it go
   waiting?: (() => void)[]
 }
@@ -97,6 +99,12 @@ export function world(on: On, given: Partial<World> = {}, env: Record<string, st
   on('turn.complete', () => ({ text: '' }))
   on('prompt.change', (_, e) => ({ text: e.text }))
   on('state.set', (_, e, next) => {
+    if (e.key === w.denies) {
+      w.denies = undefined
+
+      return { deny: 'broken' }
+    }
+
     w.writes.push({ key: e.key, value: e.value, lasts: e.lasts })
 
     return next(e)
@@ -114,6 +122,8 @@ export const start = ($: Engine) => $.session.start({ cwd: '/', surface: 'termin
 
 export const garnish = ($: Engine, args = '') => $.command.run({ command: 'garnish', args } as never)
 
+export const doctor = ($: Engine) => $.command.run({ command: 'garnish-doctor', args: '' } as never)
+
 export const submit = (
   $: Engine,
   text: string,
@@ -122,11 +132,11 @@ export const submit = (
   turnId?: string,
 ) => $.prompt.submit({ text, origin: { kind }, command, turnId, wait: false } as never)
 
-export const turnStart = ($: Engine, turnId = 't1', agentId?: string) =>
-  $.turn.start({ text: '', turnId, agentId } as never)
+export const turnStart = ($: Engine, turnId = 't1', text = '', agentId?: string) =>
+  $.turn.start({ text, turnId, agentId } as never)
 
-export const turnEnd = ($: Engine, turnId = 't1', reason = 'answer', agentId?: string) =>
-  $.turn.complete({ turnId, reason, agentId, answer: '', durationMs: 1 } as never)
+export const turnEnd = ($: Engine, turnId = 't1', reason = 'answer') =>
+  $.turn.complete({ turnId, reason, answer: '', durationMs: 1 } as never)
 
 export const changed = ($: Engine, text: string, kind = 'engine') =>
   // the engine raises it, so the types give a test no call for it

@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type {} from '../types'
-import { buildContext, holdsLines, matchNames, readNamesLine, writeNamesLine } from './lib'
+import { buildContext, endsWithLines, holdsLines, matchNames, readNamesLine, typedText, writeNamesLine } from './lib'
 import { doctor, readSnippets, why } from './load'
 import type { Loaded } from './load'
 import { drawRow } from './row'
@@ -11,15 +11,17 @@ const isOpen = atom({ plugin: 'garnish', key: 'isOpen' } as const, true)
 const isExpanded = atom({ plugin: 'garnish', key: 'isExpanded' } as const, false)
 const ticked = atom({ plugin: 'garnish', key: 'ticked' } as const, [])
 const used = atom({ plugin: 'garnish', key: 'used' } as const, [])
-const isWorking = atom({ plugin: 'garnish', key: 'isWorking' } as const, false)
 
 // `added` are the names a queued prompt put on the label line.
-type Queued = { body: string; names: string[]; added: string[] }
+type Queued = { body: string; text: string; names: string[]; added: string[] }
 
 // Not in $.state: /clear empties that and raises no session.start.
 let loaded: Loaded = { entries: [], folders: [], skipped: [] }
-// Prompts sent during a turn, which the person can still pull back.
+// Prompts with snippets that no turn has carried yet: the person may still pull them back.
 let queued: Queued[] = []
+const MAX_QUEUED = 20
+// their text takes no snippets
+const COMMANDS = ['garnish', 'garnish-doctor']
 
 const snippets = () => loaded.entries.filter(e => e.from !== 'hidden')
 const names = () => snippets().map(s => s.name)
@@ -43,20 +45,10 @@ async function load($: EngineInterface) {
   $.ui.invalidate('ui.render')
 }
 
-// Text comes back for the doctor alone: what a command returns during a turn reaches the model.
-async function runCommand($: EngineInterface, args: string): Promise<string | undefined> {
+// Returns no text: what a command returns during a turn reaches the model.
+async function runCommand($: EngineInterface, args: string) {
   const words = args.split(/[\s,]+/).filter(Boolean)
   await load($)
-
-  if (words.length === 1 && words[0] === 'doctor') {
-    if (await read($, isWorking)) {
-      toast($, 'a turn is running, try /garnish doctor again when the turn is done')
-
-      return undefined
-    }
-
-    return doctor($, loaded)
-  }
 
   const wasOpen = await read($, isOpen)
   const opens = words.length > 0 || !wasOpen
@@ -69,13 +61,13 @@ async function runCommand($: EngineInterface, args: string): Promise<string | un
   }
 
   if (!opens) {
-    return undefined
+    return
   }
 
   if (snippets().length === 0) {
-    toast($, 'no snippets to show, see /garnish doctor')
+    toast($, 'no snippets to show, see /garnish-doctor')
 
-    return undefined
+    return
   }
 
   const { found, problems } = matchNames(words, names())
@@ -85,8 +77,6 @@ async function runCommand($: EngineInterface, args: string): Promise<string | un
   } else {
     await update($, ticked, now => unique([...now, ...found]))
   }
-
-  return undefined
 }
 
 // The ticks of a prompt that did not go out, unless the row has closed since.
@@ -119,21 +109,19 @@ async function giveBack($: EngineInterface, claimed: readonly string[]) {
 
 // A queued prompt pulled back into the box lost its snippets on the way: tick them again.
 async function pullBack($: EngineInterface, draft: string) {
-  // a draft with its names line needs no help, the line is read at submit
-  if (readNamesLine(draft, names())) {
-    return
-  }
-
+  // a names line in the draft is read at submit, so only what it leaves out needs a tick
+  const listed = readNamesLine(draft, names())?.names ?? []
   const back = queued.filter(q => holdsLines(draft, q.body))
+  const missing = back.flatMap(q => q.names).filter(n => !listed.includes(n))
 
-  if (back.length === 0) {
+  if (missing.length === 0) {
     return
   }
 
   queued = queued.filter(q => !back.includes(q))
   const added = back.flatMap(q => q.added)
   const wasOpen = await read($, isOpen)
-  await update($, ticked, now => unique([...(wasOpen ? now : []), ...back.flatMap(q => q.names)]))
+  await update($, ticked, now => unique([...(wasOpen ? now : []), ...missing]))
   await update($, isOpen, () => true, { lasts: 'transcript' })
   await update($, used, before => before.filter(n => !added.includes(n)), { lasts: 'transcript' })
 }
@@ -146,8 +134,13 @@ export const register: Register = on => {
       await $.command.register({
         name: 'garnish',
         description: 'Tick prompt snippets to send with your next prompt',
-        argumentHint: '[name... | doctor]',
+        argumentHint: '[name...]',
         immediate: true,
+      })
+      // not immediate: it waits for the session to be idle, so its report stays out of the request
+      await $.command.register({
+        name: 'garnish-doctor',
+        description: 'Show which prompt snippets were loaded, and from where',
       })
     } catch (error) {
       toast($, `/garnish is not available (${why(error)})`)
@@ -168,34 +161,31 @@ export const register: Register = on => {
 
   on('command.run', { command: 'garnish' }, async ($, e) => {
     try {
-      const text = await runCommand($, e.args)
-
-      return text === undefined ? {} : { text, isTextDisplayOnly: true }
+      await runCommand($, e.args)
     } catch (error) {
       toast($, `/garnish failed (${why(error)})`)
+    }
+
+    return {}
+  })
+
+  on('command.run', { command: 'garnish-doctor' }, async $ => {
+    try {
+      await load($)
+
+      return { text: await doctor($, loaded), isTextDisplayOnly: true }
+    } catch (error) {
+      toast($, `/garnish-doctor failed (${why(error)})`)
 
       return {}
     }
   })
 
   on('turn.start', async ($, e, next) => {
+    // the turn carries what went in: forget the last prompt it ends in, and all before that one
     if (e.agentId === undefined) {
-      // queued prompts go in together, so none is left to pull back
-      queued = []
-      await update($, isWorking, () => true)
-    }
-
-    return next(e)
-  })
-
-  on('turn.complete', async ($, e, next) => {
-    if (e.agentId === undefined) {
-      // one delivered into this turn raises no turn.start of its own
-      if (e.reason === 'answer') {
-        queued = []
-      }
-
-      await update($, isWorking, () => false)
+      const turn = typedText(e.text)
+      queued = queued.slice(queued.findLastIndex(q => endsWithLines(turn, q.text)) + 1)
     }
 
     return next(e)
@@ -216,7 +206,7 @@ export const register: Register = on => {
   on('prompt.submit', async ($, e, next) => {
     const kind = e.origin?.kind
 
-    if ((kind !== 'composer' && kind !== 'bridge') || e.command?.name === 'garnish') {
+    if ((kind !== 'composer' && kind !== 'bridge') || COMMANDS.includes(e.command?.name ?? '')) {
       return next(e)
     }
 
@@ -247,9 +237,10 @@ export const register: Register = on => {
         const text = e.command ? e.text : writeNamesLine(body, sent)
         input = { ...e, text, context: [...(e.context ?? []), buildContext(going)] }
 
-        if (e.turnId !== undefined) {
-          mine = { body, names: sent, added: [] }
-          queued.push(mine)
+        // an idle command cannot be pulled back, and history recalls it with no + line
+        if (!e.command || e.turnId !== undefined) {
+          mine = { body, text, names: sent, added: [] }
+          queued = [...queued, mine].slice(-MAX_QUEUED)
         }
       }
     } catch (error) {
@@ -298,11 +289,17 @@ export const register: Register = on => {
         }
       }
 
-      if (await read($, isOpen)) {
+      // ticks made while the prompt was on its way, or given back, keep the row open
+      let standing: string[] = []
+      await update($, ticked, now => {
+        standing = now
+
+        return now
+      })
+
+      if (standing.length === 0 && (await read($, isOpen))) {
         await update($, isOpen, () => false, { lasts: 'transcript' })
         await update($, isExpanded, () => false)
-        // ticked while the prompt was on its way
-        await update($, ticked, () => [])
       }
     } catch (error) {
       toast($, `could not tidy up after the prompt (${why(error)})`)

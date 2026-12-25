@@ -228,25 +228,6 @@ test('two prompts close together take a tick once', async ($, on) => {
   expect(w.submitted.filter(s => s.context).length).toBe(1)
 })
 
-test('a tick made while a prompt is on its way goes with the row', async ($, on) => {
-  const waiting: (() => void)[] = []
-  const w = world(on, { waiting })
-  await start($)
-  const ui = await band($)
-  const one = submit($, 'one')
-  await until(() => waiting.length === 1)
-  await ui.press({ key: 'read-only' })
-  waiting[0]!()
-  await one
-  w.waiting = undefined
-  await submit($, 'two')
-
-  expect(w.submitted[1]).toEqual({ text: 'two', context: undefined })
-  await garnish($)
-  expect(await labels(ui)).toContain('[ ] read-only')
-  await ui.unmount()
-})
-
 test('a prompt that failed beneath keeps its ticks', async ($, on) => {
   const w = world(on)
   await start($)
@@ -277,9 +258,7 @@ for (const how of ['a send', '/garnish', 'a drop after /garnish']) {
       const one = submit($, 'one')
       await until(() => waiting.length === 1)
 
-      if (how === 'a send') {
-        await ui.press({ key: 'clarify-intent' })
-      } else {
+      if (how !== 'a send') {
         await garnish($)
       }
 
@@ -309,5 +288,37 @@ test('a send leaves the expanded row short again', async ($, on) => {
 
   expect(await labels(again)).toEqual(['+12 more'])
   await again.unmount()
+  await ui.unmount()
+})
+
+test('a tick made while a prompt is on its way stays, and the row open', async ($, on) => {
+  const waiting: (() => void)[] = []
+  const w = world(on, { waiting })
+  await start($)
+  const ui = await band($)
+  const one = submit($, 'one')
+  await until(() => waiting.length === 1)
+  await ui.press({ key: 'read-only' })
+  waiting[0]!()
+  await one
+  expect(await labels(ui)).toContain('[x] read-only')
+
+  w.waiting = undefined
+  await submit($, 'two')
+  expect(w.submitted[1]?.text).toBe('two\n\n+ read-only')
+  expect(await labels(ui)).toEqual([])
+  await ui.unmount()
+})
+
+test('after a failure of our own the ticks are still there', async ($, on) => {
+  const w = world(on)
+  await start($)
+  await garnish($, 'read')
+  const ui = await band($)
+  w.denies = 'ticked'
+  await submit($, 'go')
+
+  expect(w.submitted[0]).toEqual({ text: 'go', context: undefined })
+  expect(await labels(ui)).toContain('[x] read-only')
   await ui.unmount()
 })
