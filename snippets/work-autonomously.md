@@ -1,0 +1,1 @@
+Ask everything you need upfront, in one round, then assume I WON'T BE AVAILABLE. Make the pragmatic call yourself, log the difficult decisions with the options you weighed, and show me the log with the final result.

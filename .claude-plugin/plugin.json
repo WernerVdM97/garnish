@@ -1,0 +1,20 @@
+{
+  "name": "garnish",
+  "version": "0.1.0",
+  "description": "Tick-box prompt snippets above the prompt: the ticked ones go along with your next prompt.",
+  "author": {
+    "name": "WernerVdM97"
+  },
+  "homepage": "https://github.com/WernerVdM97/garnish",
+  "repository": "https://github.com/WernerVdM97/garnish",
+  "license": "MIT",
+  "keywords": [
+    "mod",
+    "prompt",
+    "snippets"
+  ],
+  "types": "./types/index.d.ts",
+  "engines": {
+    "claude-code": ">=2.1.323"
+  }
+}

@@ -1,0 +1,120 @@
+import { expect, test } from 'claude-code/testing'
+
+import { band, garnish, labels, start, submit, world, YOURS } from './kit'
+
+test('the picker is open at the start, sorted, one button per snippet', async ($, on) => {
+  world(on)
+  await start($)
+  const ui = await band($)
+
+  expect(await labels(ui)).toEqual(['[ ] clarify-intent', '[ ] read-only'])
+  expect((await ui.find({ key: 'read-only' }))?.props.hotkey).toBe('2')
+  await ui.unmount()
+})
+
+test('yours are merged in, override, hide, and may be symlinks', async ($, on) => {
+  const w = world(on, {
+    yours: {
+      'read-only.md': 'MINE',
+      'clarify-intent.md': '  \n',
+      'linked.md': 'link:LINKED',
+      '.hidden.md': 'no',
+      'notes.txt': 'no',
+      'broken.md': null,
+    },
+  })
+  await start($)
+  const ui = await band($)
+
+  expect(await labels(ui)).toEqual(['[ ] linked', '[ ] read-only'])
+  await ui.press({ key: 'linked' })
+  await ui.press({ key: 'read-only' })
+  await submit($, 'go')
+  expect(w.submitted[0]?.context?.[0]).toContain('<snippet name="linked">\nLINKED\n</snippet>')
+  expect(w.submitted[0]?.context?.[0]).toContain('<snippet name="read-only">\nMINE\n</snippet>')
+  await ui.unmount()
+})
+
+test('a missing user folder leaves the defaults', async ($, on) => {
+  world(on, { yours: undefined })
+  await start($)
+  const ui = await band($)
+
+  expect(await labels(ui)).toHaveLength(2)
+  await ui.unmount()
+})
+
+test('an unreadable override leaves the default', async ($, on) => {
+  const w = world(on, { yours: { 'read-only.md': null } })
+  await start($)
+  await garnish($, 'read-only')
+  await submit($, 'go')
+
+  expect(w.submitted[0]?.context?.[0]).toContain('DO NOT change anything')
+})
+
+test('XDG_CONFIG_HOME is used when absolute', async ($, on) => {
+  world(on, { yours: { 'mine.md': 'M' } }, { HOME: '/h', XDG_CONFIG_HOME: '/x' })
+  await start($)
+  const ui = await band($)
+
+  expect(await labels(ui)).toContain('[ ] mine')
+  await ui.unmount()
+})
+
+test('a relative XDG_CONFIG_HOME is ignored', async ($, on) => {
+  world(on, { yours: { 'mine.md': 'M' } }, { HOME: '/h', XDG_CONFIG_HOME: 'rel' })
+  await start($)
+  const ui = await band($)
+
+  expect(await labels(ui)).toContain('[ ] mine')
+  await ui.unmount()
+})
+
+test('/garnish reads the folders again', async ($, on) => {
+  const w = world(on)
+  await start($)
+  w.yours = { 'late.md': 'L' }
+  await garnish($)
+  await garnish($)
+  const ui = await band($)
+
+  expect(await labels(ui)).toContain('[ ] late')
+  await ui.unmount()
+})
+
+test('after /clear the snippets are loaded and the row redrawn', async ($, on) => {
+  world(on)
+  const ui = await band($)
+  expect(await labels(ui)).toEqual([])
+
+  await $.classic.SessionStart({ source: 'clear' })
+  expect(await labels(ui)).toHaveLength(2)
+  await ui.unmount()
+})
+
+test('doctor reports folders, sources and skipped files, for display only', async ($, on) => {
+  const w = world(on, {
+    yours: { 'read-only.md': 'MINE', 'clarify-intent.md': '', 'broken.md': null, 'own.md': 'O' },
+  })
+  await start($)
+  const { text, isTextDisplayOnly } = await garnish($, 'doctor')
+
+  expect(isTextDisplayOnly).toBe(true)
+  expect(text).toMatch(/^version +ok +9\.9\.9$/m)
+  expect(text).toMatch(/^defaults +ok +\/.*\/snippets$/m)
+  expect(text).toContain(YOURS)
+  expect(text).toMatch(/^read-only +overrides default +\/h\//m)
+  expect(text).toMatch(/^clarify-intent +hidden +\/h\//m)
+  expect(text).toMatch(/^own +yours +\/h\//m)
+  expect(text).toMatch(/^skipped +unread +.*broken\.md: .*EACCES/m)
+  expect(w.submitted).toHaveLength(0)
+})
+
+test('doctor says a folder is missing', async ($, on) => {
+  world(on)
+  await start($)
+
+  expect((await garnish($, 'doctor')).text).toMatch(/^yours +missing +\/h\//m)
+  expect((await garnish($, 'doctor')).text).toMatch(/^read-only +default +\//m)
+})
