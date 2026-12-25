@@ -103,6 +103,7 @@ async function doctor($: EngineInterface): Promise<string> {
   return doctorReport(version, loaded.folders, loaded.entries, loaded.skipped)
 }
 
+// The engine puts `garnish: ` before what this returns.
 async function runCommand($: EngineInterface, args: string): Promise<string> {
   const words = args.split(/[\s,]+/).filter(Boolean)
   await load($)
@@ -120,18 +121,18 @@ async function runCommand($: EngineInterface, args: string): Promise<string> {
     // a tick nobody can see must not go along
     await update($, ticked, () => [])
 
-    return 'garnish: closed'
+    return 'closed'
   }
 
   const { found, problems } = matchNames(words, snippets().map(s => s.name))
 
   if (problems.length > 0) {
-    return `garnish: nothing ticked. ${problems.join('; ')}`
+    return `nothing ticked. ${problems.join('; ')}`
   }
 
   await update($, ticked, names => [...new Set([...names, ...found])])
 
-  return found.length > 0 ? `garnish: ticked ${found.join(', ')}` : 'garnish: open'
+  return found.length > 0 ? `ticked ${found.join(', ')}` : 'open'
 }
 
 export const register: Register = on => {
@@ -167,7 +168,7 @@ export const register: Register = on => {
     try {
       text = await runCommand($, e.args)
     } catch (error) {
-      text = `garnish failed: ${why(error)}`
+      text = `failed: ${why(error)}`
     }
 
     return { text, isTextDisplayOnly: true }

@@ -96,5 +96,5 @@ export function doctorReport(
   const first = Math.max(11, ...rows.map(r => r[0].length + 1))
   const second = Math.max(8, ...rows.map(r => r[1].length + 1))
 
-  return rows.map(([a, b, c]) => `${a.padEnd(first)}${b.padEnd(second)} ${c}`).join('\n')
+  return ['doctor', ...rows.map(([a, b, c]) => `${a.padEnd(first)}${b.padEnd(second)} ${c}`)].join('\n')
 }

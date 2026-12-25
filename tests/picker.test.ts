@@ -46,6 +46,7 @@ test('an unknown or ambiguous name ticks nothing and is reported', async ($, on)
   const ui = await band($)
   const { text } = await garnish($, 'tree read nope')
 
+  expect(text).toMatch(/^nothing ticked\. /)
   expect(text).toContain('ambiguous: read (read-a, read-b)')
   expect(text).toContain('unknown: nope')
   expect(await labels(ui)).not.toContain('[x] tree')

@@ -101,6 +101,8 @@ test('doctor reports folders, sources and skipped files, for display only', asyn
   const { text, isTextDisplayOnly } = await garnish($, 'doctor')
 
   expect(isTextDisplayOnly).toBe(true)
+  // the engine puts `garnish: ` before the first line
+  expect(text?.split('\n')[0]).toBe('doctor')
   expect(text).toMatch(/^version +ok +9\.9\.9$/m)
   expect(text).toMatch(/^defaults +ok +\/.*\/snippets$/m)
   expect(text).toContain(YOURS)
