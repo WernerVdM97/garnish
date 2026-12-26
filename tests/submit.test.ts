@@ -31,7 +31,7 @@ test('a plain prompt gets one context entry and the names', async ($, on) => {
   expect(w.submitted[0]?.context).toHaveLength(1)
   expect(w.submitted[0]?.context?.[0]).toContain('as if typed there')
   expect(w.submitted[0]?.context?.[0]).toContain('<snippet name="clarify-intent">\nASK first\n</snippet>')
-  expect((await ui.find({ type: 'Text' }))?.text).toBe('garnish  clarify-intent  read-only')
+  expect((await ui.find({ type: 'Text' }))?.text).toBe('garnish 🥒 clarify-intent  read-only')
   expect(await labels(ui)).toEqual([])
 
   await submit($, 'again')
@@ -117,7 +117,7 @@ test('used names are listed once, and state is kept with the transcript', async 
   await submit($, 'two')
   const ui = await band($)
 
-  expect((await ui.find({ type: 'Text' }))?.text).toBe('garnish  read-only')
+  expect((await ui.find({ type: 'Text' }))?.text).toBe('garnish 🥒 read-only')
   const kept = w.writes.filter(x => x.key === 'isOpen' || x.key === 'used')
   expect(kept.length).toBeGreaterThan(0)
   expect(kept.every(x => x.lasts === 'transcript')).toBe(true)

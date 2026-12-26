@@ -48,7 +48,7 @@ test('the label says garnish in pickle', async ($, on) => {
   await submit($, 'go')
 
   expect(await colourOf(ui, 'garnish')).toBe('#869f6f')
-  expect(await colourOf(ui, '  read-only')).toBe('#040506')
+  expect(await colourOf(ui, ' 🥒 read-only')).toBe('#040506')
   await ui.unmount()
 })
 

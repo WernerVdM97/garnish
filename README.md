@@ -1,6 +1,6 @@
 <div align="center">
 
-<h1>🌿<br>garnish</h1>
+<h1>🥒<br>garnish</h1>
 
 **Tick-box prompt snippets for Claude Code.**
 

@@ -35,7 +35,7 @@ test('pulled back, the names it added are no longer used', async ($, on) => {
   await garnish($)
   const ui = await band($)
 
-  expect((await ui.find({ type: 'Text' }))?.text).toBe('garnish  clarify-intent')
+  expect((await ui.find({ type: 'Text' }))?.text).toBe('garnish 🥒 clarify-intent')
   await ui.unmount()
 })
 

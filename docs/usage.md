@@ -65,7 +65,7 @@ A slash command gets the text of the ticked snippets too, but no `+` line: a sho
 The row closes and leaves a line with the names you have used:
 
 ```
-garnish  read-only
+garnish 🥒 read-only
 ```
 
 Those are labels only. A snippet is sent ONCE, never again on its own (a message that carries the `+` line counts as asking for it). Its text stays in the conversation, like anything else you said. To send it again, `/garnish read-only`.

@@ -30,7 +30,7 @@ export async function drawRow($: EngineInterface, e: RenderInput<'AbovePrompt'>,
     return labels.length > 0 ? (
       <Text>
         <Text color={colours.garnish}>garnish</Text>
-        <Text color={colours.name}>{labels.map(name => `  ${name}`).join('')}</Text>
+        <Text color={colours.name}>{` \u{1F952} ${labels.join('  ')}`}</Text>
       </Text>
     ) : undefined
   }
