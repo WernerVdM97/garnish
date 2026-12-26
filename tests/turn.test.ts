@@ -15,7 +15,7 @@ for (const kind of ['engine', 'history']) {
     await submit($, 'queued one', 'composer', undefined, MID)
     await changed($, 'queued one', kind)
 
-    expect(await labels(ui)).toEqual(['[ ] clarify-intent', '[x] read-only'])
+    expect(await labels(ui)).toEqual(['□ clarify-intent', '■ read-only'])
     await submit($, 'queued one edited', 'composer', undefined, MID)
     expect(w.submitted[1]?.text).toBe('queued one edited\n\n+ read-only')
     expect(w.submitted[1]?.context).toHaveLength(1)
@@ -35,7 +35,7 @@ test('pulled back, the names it added are no longer used', async ($, on) => {
   await garnish($)
   const ui = await band($)
 
-  expect((await ui.find({ type: 'Text' }))?.text).toBe('garnish: clarify-intent')
+  expect((await ui.find({ type: 'Text' }))?.text).toBe('garnish  clarify-intent')
   await ui.unmount()
 })
 
@@ -50,7 +50,7 @@ test('several pulled back at once have all their ticks', async ($, on) => {
   await changed($, 'one\ntwo')
   const ui = await band($)
 
-  expect(await labels(ui)).toEqual(['[x] clarify-intent', '[x] read-only'])
+  expect(await labels(ui)).toEqual(['■ clarify-intent', '■ read-only'])
   await ui.unmount()
 })
 
@@ -95,7 +95,7 @@ for (const [when, happen] of kept) {
     await changed($, 'queued')
     const ui = await band($)
 
-    expect(await labels(ui)).toContain('[x] read-only')
+    expect(await labels(ui)).toContain('■ read-only')
     await ui.unmount()
   })
 }
@@ -116,7 +116,7 @@ test('a turn forgets the prompts before its own, not those after', async ($, on)
   expect(await labels(ui)).toEqual([])
 
   await changed($, 'three')
-  expect(await labels(ui)).toEqual(['[x] clarify-intent', '[ ] read-only'])
+  expect(await labels(ui)).toEqual(['■ clarify-intent', '□ read-only'])
   await ui.unmount()
 })
 
@@ -134,7 +134,7 @@ test('no more than 20 are remembered, the oldest going first', async ($, on) => 
   expect(await labels(ui)).toEqual([])
 
   await changed($, 'prompt 2')
-  expect(await labels(ui)).toContain('[x] read-only')
+  expect(await labels(ui)).toContain('■ read-only')
   await ui.unmount()
 })
 
@@ -146,7 +146,7 @@ test('a prompt sent before its turn showed is remembered too', async ($, on) => 
   await changed($, 'go')
   const ui = await band($)
 
-  expect(await labels(ui)).toContain('[x] read-only')
+  expect(await labels(ui)).toContain('■ read-only')
   await ui.unmount()
 })
 

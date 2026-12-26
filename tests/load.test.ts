@@ -7,7 +7,7 @@ test('the picker is open at the start, sorted, one button per snippet', async ($
   await start($)
   const ui = await band($)
 
-  expect(await labels(ui)).toEqual(['[ ] clarify-intent', '[ ] read-only'])
+  expect(await labels(ui)).toEqual(['□ clarify-intent', '□ read-only'])
   expect((await ui.find({ key: 'read-only' }))?.props.hotkey).toBe('2')
   await ui.unmount()
 })
@@ -26,7 +26,7 @@ test('yours are merged in, override, hide, and may be symlinks', async ($, on) =
   await start($)
   const ui = await band($)
 
-  expect(await labels(ui)).toEqual(['[ ] linked', '[ ] read-only'])
+  expect(await labels(ui)).toEqual(['□ linked', '□ read-only'])
   await ui.press({ key: 'linked' })
   await ui.press({ key: 'read-only' })
   await submit($, 'go')
@@ -58,7 +58,7 @@ test('XDG_CONFIG_HOME is used when absolute', async ($, on) => {
   await start($)
   const ui = await band($)
 
-  expect(await labels(ui)).toContain('[ ] mine')
+  expect(await labels(ui)).toContain('□ mine')
   await ui.unmount()
 })
 
@@ -67,7 +67,7 @@ test('a relative XDG_CONFIG_HOME is ignored', async ($, on) => {
   await start($)
   const ui = await band($)
 
-  expect(await labels(ui)).toContain('[ ] mine')
+  expect(await labels(ui)).toContain('□ mine')
   await ui.unmount()
 })
 
@@ -79,7 +79,7 @@ test('/garnish reads the folders again', async ($, on) => {
   await garnish($)
   const ui = await band($)
 
-  expect(await labels(ui)).toContain('[ ] late')
+  expect(await labels(ui)).toContain('□ late')
   await ui.unmount()
 })
 
@@ -142,7 +142,7 @@ test('names that cannot be ticked are skipped, with the reason', async ($, on) =
   const ui = await band($)
   const { text } = await doctor($)
 
-  expect(await labels(ui)).toEqual(['[ ] clarify-intent', '[ ] read-only'])
+  expect(await labels(ui)).toEqual(['□ clarify-intent', '□ read-only'])
   expect(text).toMatch(/^skipped +unread +.*\/my snippet\.md: .*space/m)
   expect(text).toMatch(/^skipped +unread +.*\/a,b\.md: .*comma/m)
   expect(text).toMatch(/^skipped +unread +.*\/a\\x1b\[31mb\.md: .*control/m)
@@ -156,7 +156,7 @@ test('an empty default is not on the row, and a quote in a name is escaped', asy
   await start($)
   const ui = await band($)
 
-  expect(await labels(ui)).toEqual(['[ ] a"b'])
+  expect(await labels(ui)).toEqual(['□ a"b'])
   await ui.press({ key: 'a"b' })
   await submit($, 'go')
   expect(w.submitted[0]?.context?.[0]).toContain('<snippet name="a&quot;b">')

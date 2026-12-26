@@ -3,7 +3,7 @@
 The row of snippets sits above the prompt when a session starts, and again after `/clear`. garnish needs Claude Code 2.1.333 or newer.
 
 ```
-1: [ ] clarify-intent  2: [ ] read-only  3: [x] tree-building  4: [ ] work-autonomously
+ 1 □ clarify-intent  2 □ read-only  3 ■ tree-building  4 □ work-autonomously
 ```
 
 ## Ticking
@@ -12,7 +12,7 @@ The row of snippets sits above the prompt when a session starts, and again after
 - **Mouse.** Click a snippet. In a terminal that needs Claude Code's fullscreen rendering.
 - **Keyboard.** <kbd>Ctrl</kbd> <kbd>x</kbd> <kbd>Tab</kbd> moves to the row, then <kbd>Tab</kbd> to walk it and <kbd>Enter</kbd> to tick.
 
-When the row would need more than 3 lines, only the ticked snippets show, with `+N more` after them. Press that to see the lot, digits and all.
+The snippets line up in columns where there is room, and sit closer together where there is not. When the row would need more than 3 lines, only the ticked snippets show, with `+N more` after them. Press that to see the lot, digits and all.
 
 ## The command
 
@@ -62,10 +62,10 @@ A slash command gets the text of the ticked snippets too, but no `+` line: a sho
 
 ## Afterwards
 
-The row closes and leaves a dim line with the names you have used:
+The row closes and leaves a line with the names you have used:
 
 ```
-garnish: read-only
+garnish  read-only
 ```
 
 Those are labels only. A snippet is sent ONCE, never again on its own (a message that carries the `+` line counts as asking for it). Its text stays in the conversation, like anything else you said. To send it again, `/garnish read-only`.
@@ -73,6 +73,10 @@ Those are labels only. A snippet is sent ONCE, never again on its own (a message
 Ticks count only while the row is open, and closing it with `/garnish` drops them. A snippet you tick while a message is still on its way does not go with that one: the row stays open with it, for the next.
 
 Only your own prompts use up ticks, typed here or through a bridged session. Messages from elsewhere leave them alone.
+
+## Colours
+
+In the terminal garnish takes its colours from the current [huemax](https://github.com/WernerVdM97/hue-maxxing) theme, `${XDG_STATE_HOME:-~/.local/state}/huemax/current/palette.env`, and follows `huemax set <name>` the next time it draws. What is ticked has the theme's `ok`, the other names `fg_dim`, the digits `muted`. The word `garnish` on the last line is pickle: halfway between `green` and `lime`, a little darker. Without huemax, and outside the terminal, it uses the colours of your Claude Code theme.
 
 ## When mods are switched off
 

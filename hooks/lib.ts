@@ -116,13 +116,63 @@ export function buildContext(snippets: readonly GarnishSnippet[]): string {
   ].join('\n')
 }
 
+// Cells for the digit in front of a label, one space on each side; blank without a digit.
+export const SLOT = 3
+
 export function buttonLabel(name: string, isTicked: boolean): string {
-  return `[${isTicked ? 'x' : ' '}] ${name}`
+  return `${isTicked ? '\u25A0' : '\u25A1'} ${name}`
 }
 
-// A plain Button with a hotkey draws as `1: label`.
-export function buttonWidth(name: string, hotkey: string | undefined): number {
-  return [...buttonLabel(name, false)].length + (hotkey === undefined ? 0 : 3)
+export function buttonWidth(name: string): number {
+  return SLOT + [...buttonLabel(name, false)].length
+}
+
+// The columns of the grid with the fewest lines that fits, filled evenly so no line ends up with a lone item.
+export function gridWidths(widths: readonly number[], columns: number, gap: number): number[] {
+  for (let lines = 1; lines < widths.length; lines += 1) {
+    const count = Math.ceil(widths.length / lines)
+    const grid = Array.from({ length: count }, (_, i) => Math.max(...widths.filter((_w, j) => j % count === i)))
+
+    if (grid.reduce((sum, w) => sum + w, gap * (count - 1)) <= columns) {
+      return grid
+    }
+  }
+
+  return [Math.max(0, ...widths)]
+}
+
+export type Colours = { ticked: string; name: string; digit: string; garnish: string }
+
+// Claude Code's own theme keys, for when there is no huemax palette.
+export const PLAIN: Colours = { ticked: 'success', name: 'inactive', digit: 'inactive', garnish: 'success' }
+
+// Pickle: halfway between the theme's green and lime, 30% darker.
+function pickle(green: string, lime: string): string {
+  const channel = (hex: string, i: number) => Number.parseInt(hex.slice(i, i + 2), 16)
+  const mixed = [1, 3, 5].map(i => Math.round(((channel(green, i) + channel(lime, i)) / 2) * 0.7))
+
+  return `#${mixed.map(n => n.toString(16).padStart(2, '0')).join('')}`
+}
+
+// huemax's palette.env: `name=#rrggbb` lines.
+export function paletteColours(palette: string): Colours {
+  const hex = new Map<string, string>()
+
+  for (const [, name, value] of palette.matchAll(/^(\w+)=(#[0-9a-f]{6})\s*$/gim)) {
+    if (name && value) {
+      hex.set(name, value)
+    }
+  }
+
+  const green = hex.get('green')
+  const lime = hex.get('lime')
+
+  return {
+    ticked: hex.get('ok') ?? PLAIN.ticked,
+    name: hex.get('fg_dim') ?? PLAIN.name,
+    digit: hex.get('muted') ?? PLAIN.digit,
+    garnish: green && lime ? pickle(green, lime) : PLAIN.garnish,
+  }
 }
 
 // Lines a wrapping row takes, as flexWrap lays it out.

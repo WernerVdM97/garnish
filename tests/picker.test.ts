@@ -8,9 +8,9 @@ test('a button toggles its tick', async ($, on) => {
   const ui = await band($)
 
   await ui.press({ key: 'read-only' })
-  expect(await labels(ui)).toContain('[x] read-only')
+  expect(await labels(ui)).toContain('■ read-only')
   await ui.press({ key: 'read-only' })
-  expect(await labels(ui)).toContain('[ ] read-only')
+  expect(await labels(ui)).toContain('□ read-only')
   await ui.unmount()
 })
 
@@ -26,7 +26,7 @@ test('/garnish closes and reopens; closing drops the ticks', async ($, on) => {
   expect(w.submitted[0]?.context).toBeUndefined()
 
   await garnish($)
-  expect(await labels(ui)).toEqual(['[ ] clarify-intent', '[ ] read-only'])
+  expect(await labels(ui)).toEqual(['□ clarify-intent', '□ read-only'])
   await ui.unmount()
 })
 
@@ -36,7 +36,7 @@ test('names match in full or by a unique start', async ($, on) => {
   const ui = await band($)
 
   await garnish($, 'read tre')
-  expect(await labels(ui)).toEqual(['[x] read', '[ ] read-only', '[x] tree'])
+  expect(await labels(ui)).toEqual(['■ read', '□ read-only', '■ tree'])
   await ui.unmount()
 })
 
@@ -51,7 +51,7 @@ test('an unknown or ambiguous name ticks nothing and is reported', async ($, on)
   expect(toast).toMatch(/^garnish: nothing ticked\. /)
   expect(toast).toContain('ambiguous: read (read-a, read-b)')
   expect(toast).toContain('unknown: nope')
-  expect(await labels(ui)).not.toContain('[x] tree')
+  expect(await labels(ui)).not.toContain('■ tree')
   await ui.unmount()
 })
 
@@ -65,7 +65,7 @@ test('many on a narrow width collapse to the ticked and +N more', async ($, on) 
   await garnish($, 'snippet-10')
   const ui = await band($, { bodyColumns: 36 })
 
-  expect(await labels(ui)).toEqual(['[x] snippet-10', '+11 more'])
+  expect(await labels(ui)).toEqual(['■ snippet-10', '+11 more'])
   await ui.press({ key: '+more' })
   expect(await labels(ui)).toHaveLength(12)
   expect((await ui.find({ key: 'snippet-08' }))?.props.hotkey).toBe('9')
@@ -140,7 +140,7 @@ test('the expanded row is short again after a send or a /garnish', async ($, on)
 
   await ui.press({ key: '+more' })
   await garnish($, 'snippet-00')
-  expect(await labels(ui)).toEqual(['[x] snippet-00', '+11 more'])
+  expect(await labels(ui)).toEqual(['■ snippet-00', '+11 more'])
   await ui.unmount()
 })
 
@@ -148,10 +148,12 @@ test('four lines are collapsed, and the digits and the gaps count', async ($, on
   world(on, { defaults: MANY })
   await start($)
 
-  // four lines at both widths: three without the digits at 62, without the gaps at 72
-  for (const bodyColumns of [62, 72]) {
-    const ui = await band($, { bodyColumns })
-    expect(await labels(ui)).toEqual(['+12 more'])
-    await ui.unmount()
-  }
+  // four lines: it would be three without the digits, or without the gaps
+  const ui = await band($, { bodyColumns: 62 })
+  expect(await labels(ui)).toEqual(['+12 more'])
+  await ui.unmount()
+
+  const wider = await band($, { bodyColumns: 63 })
+  expect(await labels(wider)).toHaveLength(12)
+  await wider.unmount()
 })

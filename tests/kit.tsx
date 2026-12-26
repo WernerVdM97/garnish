@@ -4,6 +4,7 @@ import type { On } from 'claude-code'
 
 export const HOME = '/h'
 export const YOURS = `${HOME}/.config/garnish/snippets`
+export const PALETTE = `${HOME}/.local/state/huemax/current/palette.env`
 
 export const DEFAULTS = {
   'clarify-intent.md': 'ASK first\n',
@@ -21,6 +22,8 @@ export type World = {
   writes: { key: string; value: unknown; lasts?: string }[]
   defaults: Folder
   yours: Folder | undefined
+  // huemax's palette.env
+  palette?: string
   drop?: string
   fails?: boolean
   // a folder that is there and cannot be listed
@@ -56,6 +59,10 @@ export function world(on: On, given: Partial<World> = {}, env: Record<string, st
   on('fs.read', (_, e) => {
     if (e.path.endsWith('/.claude-plugin/plugin.json')) {
       return { value: '{"version":"9.9.9"}' }
+    }
+
+    if (e.path === PALETTE && w.palette !== undefined) {
+      return { value: w.palette }
     }
 
     const cut = e.path.lastIndexOf('/')

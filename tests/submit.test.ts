@@ -31,7 +31,7 @@ test('a plain prompt gets one context entry and the names', async ($, on) => {
   expect(w.submitted[0]?.context).toHaveLength(1)
   expect(w.submitted[0]?.context?.[0]).toContain('as if typed there')
   expect(w.submitted[0]?.context?.[0]).toContain('<snippet name="clarify-intent">\nASK first\n</snippet>')
-  expect((await ui.find({ type: 'Text' }))?.text).toBe('garnish: clarify-intent · read-only')
+  expect((await ui.find({ type: 'Text' }))?.text).toBe('garnish  clarify-intent  read-only')
   expect(await labels(ui)).toEqual([])
 
   await submit($, 'again')
@@ -70,7 +70,7 @@ test('/garnish itself and other origins take nothing and leave the ticks', async
 
   expect(w.submitted.map(s => s.context)).toEqual([undefined, undefined, undefined, undefined])
   const ui = await band($)
-  expect(await labels(ui)).toContain('[x] read-only')
+  expect(await labels(ui)).toContain('■ read-only')
   await ui.unmount()
 })
 
@@ -81,7 +81,7 @@ test('a dropped prompt changes nothing', async ($, on) => {
   await submit($, 'go')
   const ui = await band($)
 
-  expect(await labels(ui)).toContain('[x] read-only')
+  expect(await labels(ui)).toContain('■ read-only')
   expect(w.toasts).toEqual([])
   await ui.unmount()
 })
@@ -117,7 +117,7 @@ test('used names are listed once, and state is kept with the transcript', async 
   await submit($, 'two')
   const ui = await band($)
 
-  expect((await ui.find({ type: 'Text' }))?.text).toBe('garnish: read-only')
+  expect((await ui.find({ type: 'Text' }))?.text).toBe('garnish  read-only')
   const kept = w.writes.filter(x => x.key === 'isOpen' || x.key === 'used')
   expect(kept.length).toBeGreaterThan(0)
   expect(kept.every(x => x.lasts === 'transcript')).toBe(true)
@@ -195,7 +195,7 @@ test('the ticks of a closed row do not go along and do not come back', async ($,
   const ui = await band($)
 
   expect(w.submitted[0]).toEqual({ text: 'go', context: undefined })
-  expect(await labels(ui)).toEqual(['[ ] clarify-intent', '[ ] read-only'])
+  expect(await labels(ui)).toEqual(['□ clarify-intent', '□ read-only'])
   await ui.unmount()
 })
 
@@ -209,7 +209,7 @@ test('opening a closed row by name drops the ticks it held', async ($, on) => {
   past.isClosed = false
   const ui = await band($)
 
-  expect(await labels(ui)).toEqual(['[x] clarify-intent', '[ ] read-only'])
+  expect(await labels(ui)).toEqual(['■ clarify-intent', '□ read-only'])
   await ui.unmount()
 })
 
@@ -236,7 +236,7 @@ test('a prompt that failed beneath keeps its ticks', async ($, on) => {
   await submit($, 'go').catch(() => {})
   const ui = await band($)
 
-  expect(await labels(ui)).toContain('[x] read-only')
+  expect(await labels(ui)).toContain('■ read-only')
   await ui.unmount()
 })
 
@@ -268,7 +268,7 @@ for (const how of ['a send', '/garnish', 'a drop after /garnish']) {
 
     past.isOpen = true
     const again = await band($)
-    expect(await labels(again)).toEqual(['[ ] clarify-intent', '[ ] read-only'])
+    expect(await labels(again)).toEqual(['□ clarify-intent', '□ read-only'])
     await again.unmount()
     await ui.unmount()
   })
@@ -301,7 +301,7 @@ test('a tick made while a prompt is on its way stays, and the row open', async (
   await ui.press({ key: 'read-only' })
   waiting[0]!()
   await one
-  expect(await labels(ui)).toContain('[x] read-only')
+  expect(await labels(ui)).toContain('■ read-only')
 
   w.waiting = undefined
   await submit($, 'two')
@@ -319,6 +319,6 @@ test('after a failure of our own the ticks are still there', async ($, on) => {
   await submit($, 'go')
 
   expect(w.submitted[0]).toEqual({ text: 'go', context: undefined })
-  expect(await labels(ui)).toContain('[x] read-only')
+  expect(await labels(ui)).toContain('■ read-only')
   await ui.unmount()
 })

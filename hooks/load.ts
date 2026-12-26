@@ -1,8 +1,8 @@
 // The snippet folders, and the doctor's report on them.
 import type { EngineInterface } from 'claude-code'
 
-import { badName, doctorReport, merge } from './lib'
-import type { Entry, Folder, Found, Skipped } from './lib'
+import { badName, doctorReport, merge, paletteColours, PLAIN } from './lib'
+import type { Colours, Entry, Folder, Found, Skipped } from './lib'
 
 export type Loaded = { entries: Entry[]; folders: Folder[]; skipped: Skipped[] }
 
@@ -48,16 +48,25 @@ async function readFolder($: EngineInterface, folder: Folder, skipped: Skipped[]
   return found
 }
 
-async function userFolder($: EngineInterface): Promise<string | undefined> {
-  const xdg = await $.env.get('XDG_CONFIG_HOME')
-
+// A relative XDG path is ignored, as its spec says.
+function baseFolder(xdg: string | undefined, home: string | undefined, underHome: string): string | undefined {
   if (xdg?.startsWith('/')) {
-    return `${xdg}/garnish/snippets`
+    return xdg
   }
 
-  const home = await $.env.get('HOME')
+  return home ? `${home}/${underHome}` : undefined
+}
 
-  return home ? `${home}/.config/garnish/snippets` : undefined
+// Read on every draw, so the row follows `huemax set`.
+export async function readColours($: EngineInterface): Promise<Colours> {
+  try {
+    const state = baseFolder(await $.env.get('XDG_STATE_HOME'), await $.env.get('HOME'), '.local/state')
+
+    return state ? paletteColours(await $.fs.read(`${state}/huemax/current/palette.env`)) : PLAIN
+  } catch {
+    // no huemax
+    return PLAIN
+  }
 }
 
 export async function readSnippets($: EngineInterface): Promise<Loaded> {
@@ -69,10 +78,10 @@ export async function readSnippets($: EngineInterface): Promise<Loaded> {
   const own: Folder = { label: 'yours', path: 'HOME is not set', isThere: false }
 
   try {
-    const path = await userFolder($)
+    const config = baseFolder(await $.env.get('XDG_CONFIG_HOME'), await $.env.get('HOME'), '.config')
 
-    if (path !== undefined) {
-      own.path = path
+    if (config !== undefined) {
+      own.path = `${config}/garnish/snippets`
       yours = await readFolder($, own, skipped)
     }
   } catch (error) {

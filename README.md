@@ -14,7 +14,7 @@ Season to taste.
 
 [Install](#install) · [Use](#use) · [Your own snippets](#your-own-snippets) · [Works with](#works-with) · [Docs](#docs)
 
-<img src="docs/assets/hero.png" alt="The same Claude Code session twice: first with tree-building ticked in a row of four snippets above the prompt, then after sending, with + tree-building under the message and a dim garnish label above an empty prompt" width="100%">
+<img src="docs/assets/hero.png" alt="The same Claude Code session twice: first with tree-building ticked in a row of four snippets above the prompt, then after sending, with + tree-building under the message and a green garnish label above an empty prompt" width="100%">
 
 <sub>Tick, type, send. The ticked text goes along once.</sub>
 
@@ -117,7 +117,7 @@ The rest of the kitchen. None of them is needed.
 | 👾 [swarmdeck](https://github.com/WernerVdM97/swarmdeck) | the dashboard for all your agents |
 | 👁️ [lidless](https://github.com/WernerVdM97/lidless) | every git repo on one wall, and what was never pushed |
 | 💍 [tmux-onebar](https://github.com/WernerVdM97/tmux-onebar) | a tmux bar that hosts your other tools |
-| 🎨 [hue-maxxing](https://github.com/WernerVdM97/hue-maxxing) | one theme for all your tools |
+| 🎨 [hue-maxxing](https://github.com/WernerVdM97/hue-maxxing) | one theme for all your tools; `huemax set nord` and garnish follows |
 | 🐉 [over9k](https://github.com/WernerVdM97/over9k) | the statusline for [pi](https://pi.dev) |
 
 ## Docs
