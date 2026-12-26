@@ -135,6 +135,10 @@ The rest of the kitchen. None of them is needed.
 | [Usage](docs/usage.md) | keys, the command, what is sent, when mods are off |
 | [Snippets](docs/snippets.md) | writing your own |
 
+## Credit
+
+The idea comes from the [prompt-snippets](https://github.com/amosblomqvist/pi-config/tree/main/extensions/prompt-snippets) extension in [pi-config](https://github.com/amosblomqvist/pi-config) by Eero Alvar. If you use [pi](https://pi.dev), use that one. No code is shared.
+
 ## Licence
 
 [MIT](LICENSE)
