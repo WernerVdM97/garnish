@@ -14,6 +14,18 @@ The row of snippets sits above the prompt when a session starts, and again after
 
 The snippets line up in columns where there is room, and sit closer together where there is not. When the row would need more than 3 lines, only the ticked snippets show, with `+N more` after them. Press that to see the lot, digits and all.
 
+## With a message half written
+
+Your draft stays where it is.
+
+| The row is | |
+| --- | --- |
+| open | click a snippet, or <kbd>Ctrl</kbd> <kbd>x</kbd> <kbd>Tab</kbd>, the digits, then <kbd>Esc</kbd> to type on |
+| closed, with the `garnish 🥒` line | click that line |
+| closed | <kbd>Ctrl</kbd> <kbd>s</kbd> puts the draft aside, `/garnish read` opens the row and ticks, and the draft comes back by itself |
+
+Or skip the row and end the message with a line `+garnish read-only`, see [what is sent](#what-is-sent).
+
 ## The command
 
 | | |
@@ -47,18 +59,18 @@ Say you tick `read-only` and send `how does login work?`. Your message goes out 
 ```
 how does login work?
 
-+ read-only
++garnish read-only
 ```
 
-The blank line before `+` is in the text that is sent. The terminal draws your message without it.
+The blank line before it is in the text that is sent. The terminal draws your message without it.
 
 The text of the snippet goes with it as hidden context, just BEFORE your message, marked as instructions that apply as if you had typed them there.
 
-**The `+` line is the truth.** When the last line of a message is `+` and names that are ALL loaded snippets, those snippets go along, ticked or not. So a message that comes back into the box (Esc, `/rewind`, the arrow keys) keeps them, and you can type the line yourself. A line with any other name is ordinary text.
+**The `+garnish` line is the truth.** When the last line of a message is `+garnish` and the names of snippets, those go along, ticked or not. So a message that comes back into the box (Esc, `/rewind`, the arrow keys) keeps them, and you can type the line yourself: `+garnish read tree`. The start of a name is enough if only one snippet starts that way. If one of the names is unknown or ambiguous, the line sends nothing along and stays in your message as you typed it, and a short notice says why.
 
 If you pull a queued message back to edit it, the row opens again with its snippets ticked.
 
-A slash command gets the text of the ticked snippets too, but no `+` line: a short notice says what went along. `/compact`, and commands that run as a separate agent (a fork), take no snippets: the ticks stay.
+A slash command gets the text of the ticked snippets too, but no `+garnish` line: a short notice says what went along. `/compact`, and commands that run as a separate agent (a fork), take no snippets: the ticks stay.
 
 ## Afterwards
 
@@ -68,7 +80,9 @@ The row closes and leaves a line with the names you have used:
 garnish 🥒 read-only
 ```
 
-Those are labels only. A snippet is sent ONCE, never again on its own (a message that carries the `+` line counts as asking for it). Its text stays in the conversation, like anything else you said. To send it again, `/garnish read-only`.
+Click the line to open the row again, or go to it with <kbd>Ctrl</kbd> <kbd>x</kbd> <kbd>Tab</kbd> and press <kbd>Tab</kbd> and <kbd>Enter</kbd>.
+
+The names are labels only. A snippet is sent ONCE, never again on its own (a message that carries the `+garnish` line counts as asking for it). Its text stays in the conversation, like anything else you said. To send it again, `/garnish read-only`.
 
 Ticks count only while the row is open, and closing it with `/garnish` drops them. A snippet you tick while a message is still on its way does not go with that one: the row stays open with it, for the next.
 

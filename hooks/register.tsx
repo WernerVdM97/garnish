@@ -79,6 +79,15 @@ async function runCommand($: EngineInterface, args: string) {
   }
 }
 
+// A press on the label line, which stands there only while the row is closed.
+async function reopen($: EngineInterface) {
+  try {
+    await runCommand($, '')
+  } catch (error) {
+    toast($, `the row did not open (${why(error)})`)
+  }
+}
+
 // The ticks of a prompt that did not go out, unless the row has closed since.
 async function giveBack($: EngineInterface, claimed: readonly string[]) {
   try {
@@ -110,7 +119,8 @@ async function giveBack($: EngineInterface, claimed: readonly string[]) {
 // A queued prompt pulled back into the box lost its snippets on the way: tick them again.
 async function pullBack($: EngineInterface, draft: string) {
   // a names line in the draft is read at submit, so only what it leaves out needs a tick
-  const listed = readNamesLine(draft, names())?.names ?? []
+  const line = readNamesLine(draft, names())
+  const listed = line?.problems.length === 0 ? line.found : []
   const back = queued.filter(q => holdsLines(draft, q.body))
   const missing = back.flatMap(q => q.names).filter(n => !listed.includes(n))
 
@@ -227,8 +237,14 @@ export const register: Register = on => {
       claimed = wasOpen ? held : []
 
       // a command's text is neither read for a names line nor rewritten
-      const line = e.command ? undefined : readNamesLine(e.text, names())
-      const wanted = [...claimed, ...(line?.names ?? [])]
+      const typed = e.command ? undefined : readNamesLine(e.text, names())
+      const line = typed?.problems.length === 0 ? typed : undefined
+      const wanted = [...claimed, ...(line?.found ?? [])]
+
+      if (typed && !line) {
+        toast($, `the +garnish line was not used. ${typed.problems.join('; ')}`)
+      }
+
       const going = snippets().filter(s => wanted.includes(s.name))
 
       if (going.length > 0) {
@@ -237,7 +253,7 @@ export const register: Register = on => {
         const text = e.command ? e.text : writeNamesLine(body, sent)
         input = { ...e, text, context: [...(e.context ?? []), buildContext(going)] }
 
-        // an idle command cannot be pulled back, and history recalls it with no + line
+        // an idle command cannot be pulled back, and history recalls it with no +garnish line
         if (!e.command || e.turnId !== undefined) {
           mine = { body, text, names: sent, added: [] }
           queued = [...queued, mine].slice(-MAX_QUEUED)
@@ -313,6 +329,6 @@ export const register: Register = on => {
       return next(e)
     }
 
-    return (await drawRow($, e, snippets().map(s => s.name))) ?? next(e)
+    return (await drawRow($, e, names(), () => reopen($))) ?? next(e)
   })
 }

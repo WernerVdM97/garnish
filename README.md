@@ -14,7 +14,7 @@ Season to taste.
 
 [Install](#install) · [Use](#use) · [Your own snippets](#your-own-snippets) · [Works with](#works-with) · [Docs](#docs)
 
-<img src="docs/assets/hero.png" alt="The same Claude Code session twice: first with tree-building ticked in a row of four snippets above the prompt, then after sending, with + tree-building under the message and a green garnish label above an empty prompt" width="100%">
+<img src="docs/assets/hero.png" alt="The same Claude Code session twice: first with tree-building ticked in a row of four snippets above the prompt, then after sending, with +garnish tree-building under the message and a green garnish label above an empty prompt" width="100%">
 
 <sub>Tick, type, send. The ticked text goes along once.</sub>
 
@@ -84,6 +84,14 @@ The row sits above the prompt when a session starts. Tick, write your message, s
 | `/garnish` | open or close the row |
 | `/garnish read tree` | tick by the start of a name |
 | `/garnish-doctor` | what was loaded, and from where |
+
+Message already half written? Your draft stays:
+
+| | |
+| --- | --- |
+| click `garnish 🥒` above the prompt | open the row again |
+| <kbd>Ctrl</kbd> <kbd>s</kbd>, then `/garnish read` | put the draft aside, tick, and it comes back by itself |
+| `+garnish read-only` as the last line | send it along without the row |
 
 Four snippets come in the box:
 

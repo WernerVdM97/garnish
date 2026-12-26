@@ -176,7 +176,7 @@ test('doctor is an ordinary snippet name', async ($, on) => {
   await garnish($, 'doctor')
   await submit($, 'go')
 
-  expect(w.submitted[0]?.text).toBe('go\n\n+ doctor')
+  expect(w.submitted[0]?.text).toBe('go\n\n+garnish doctor')
 })
 
 test('/garnish-doctor itself takes no ticks', async ($, on) => {
@@ -187,5 +187,5 @@ test('/garnish-doctor itself takes no ticks', async ($, on) => {
   await submit($, 'go')
 
   expect(w.submitted[0]).toEqual({ text: '/garnish-doctor', context: undefined })
-  expect(w.submitted[1]?.text).toBe('go\n\n+ read-only')
+  expect(w.submitted[1]?.text).toBe('go\n\n+garnish read-only')
 })

@@ -182,4 +182,5 @@ export const band = ($: Engine, props: { bodyColumns?: number; hasSurvey?: boole
 
 export type Band = Awaited<ReturnType<typeof band>>
 
-export const labels = async (ui: Band) => (await ui.findAll({ type: 'Button' })).map(b => b.props.label)
+// what is on the open row; the label line is a Button too
+export const labels = async (ui: Band) => (await ui.findAll({ type: 'Button' })).filter(b => b.props.key !== 'used').map(b => b.props.label)

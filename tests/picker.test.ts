@@ -157,3 +157,21 @@ test('four lines are collapsed, and the digits and the gaps count', async ($, on
   expect(await labels(wider)).toHaveLength(12)
   await wider.unmount()
 })
+
+test('a press on the label opens the row again, with nothing ticked and new snippets read', async ($, on) => {
+  const w = world(on)
+  await start($)
+  const ui = await band($)
+  await ui.press({ key: 'read-only' })
+  await submit($, 'go')
+  expect(await labels(ui)).toEqual([])
+
+  w.yours = { 'tests-first.md': 'x' }
+  await ui.press({ key: 'used' })
+  expect(await labels(ui)).toEqual(['□ clarify-intent', '□ read-only', '□ tests-first'])
+
+  // closed again, the label is back
+  await garnish($)
+  expect((await ui.find({ key: 'used' }))?.props.label).toBe('garnish 🥒 read-only')
+  await ui.unmount()
+})

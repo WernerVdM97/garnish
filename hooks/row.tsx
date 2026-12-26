@@ -18,7 +18,12 @@ const GAP = 1
 type Item = { name: string; hotkey: string | undefined }
 
 // undefined when there is nothing of ours to show
-export async function drawRow($: EngineInterface, e: RenderInput<'AbovePrompt'>, names: readonly string[]) {
+export async function drawRow(
+  $: EngineInterface,
+  e: RenderInput<'AbovePrompt'>,
+  names: readonly string[],
+  reopen: () => Promise<void>,
+) {
   const { Box, Button, Text } = $.ui.resolve(e)
   // elsewhere a Button is the app's own, on the app's own theme
   const isTerminal = e.surface === 'terminal'
@@ -27,11 +32,15 @@ export async function drawRow($: EngineInterface, e: RenderInput<'AbovePrompt'>,
   if (!(await read($, isOpen))) {
     const labels = await read($, used)
 
+    const line = ` \u{1F952} ${labels.join('  ')}`
+
     return labels.length > 0 ? (
-      <Text>
-        <Text color={colours.garnish}>garnish</Text>
-        <Text color={colours.name}>{` \u{1F952} ${labels.join('  ')}`}</Text>
-      </Text>
+      <Button key="used" plain label={`garnish${line}`} onPress={reopen}>
+        <Text>
+          <Text color={colours.garnish}>garnish</Text>
+          <Text color={colours.name}>{line}</Text>
+        </Text>
+      </Button>
     ) : undefined
   }
 

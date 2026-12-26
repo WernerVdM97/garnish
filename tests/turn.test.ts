@@ -17,7 +17,7 @@ for (const kind of ['engine', 'history']) {
 
     expect(await labels(ui)).toEqual(['□ clarify-intent', '■ read-only'])
     await submit($, 'queued one edited', 'composer', undefined, MID)
-    expect(w.submitted[1]?.text).toBe('queued one edited\n\n+ read-only')
+    expect(w.submitted[1]?.text).toBe('queued one edited\n\n+garnish read-only')
     expect(w.submitted[1]?.context).toHaveLength(1)
     await ui.unmount()
   })
@@ -56,8 +56,8 @@ test('several pulled back at once have all their ticks', async ($, on) => {
 
 // the turn a queued prompt starts carries what was written for it
 const forgotten: [string, ($: Engine) => Promise<unknown>][] = [
-  ['its own turn starts', $ => turnStart($, 't2', 'queued\n\n+ read-only')],
-  ['a turn starts with it last', $ => turnStart($, 't2', 'before\nqueued\n\n+ read-only')],
+  ['its own turn starts', $ => turnStart($, 't2', 'queued\n\n+garnish read-only')],
+  ['a turn starts with it last', $ => turnStart($, 't2', 'before\nqueued\n\n+garnish read-only')],
   ['/clear', $ => end($, 'clear')],
 ]
 
@@ -81,7 +81,7 @@ const kept: [string, ($: Engine) => Promise<unknown>][] = [
   ['the turn answers', $ => turnEnd($)],
   ['the turn is interrupted', $ => turnEnd($, MID, 'aborted')],
   ['a command queued ahead of it has its turn', $ => turnStart($, 't2', '/hi')],
-  ['a subagent is given the same words', $ => turnStart($, 'sub', 'queued\n\n+ read-only', 'agent-1')],
+  ['a subagent is given the same words', $ => turnStart($, 'sub', 'queued\n\n+garnish read-only', 'agent-1')],
 ]
 
 for (const [when, happen] of kept) {
@@ -110,7 +110,7 @@ test('a turn forgets the prompts before its own, not those after', async ($, on)
     await submit($, text!, 'composer', undefined, MID)
   }
 
-  await turnStart($, 't2', 'two\n\n+ read-only')
+  await turnStart($, 't2', 'two\n\n+garnish read-only')
   await changed($, 'one\ntwo')
   const ui = await band($)
   expect(await labels(ui)).toEqual([])
@@ -156,11 +156,11 @@ test('pulled back with a typed + line last, the others keep their snippets', asy
   await turnStart($)
   await garnish($, 'clarify')
   await submit($, 'one', 'composer', undefined, MID)
-  await submit($, 'two\n\n+ read-only', 'composer', undefined, MID)
-  await changed($, 'one\ntwo\n\n+ read-only')
-  await submit($, 'one\ntwo\n\n+ read-only', 'composer', undefined, MID)
+  await submit($, 'two\n\n+garnish read-only', 'composer', undefined, MID)
+  await changed($, 'one\ntwo\n\n+garnish read-only')
+  await submit($, 'one\ntwo\n\n+garnish read-only', 'composer', undefined, MID)
 
-  expect(w.submitted.at(-1)?.text).toBe('one\ntwo\n\n+ clarify-intent, read-only')
+  expect(w.submitted.at(-1)?.text).toBe('one\ntwo\n\n+garnish clarify-intent read-only')
 })
 
 test('other drafts leave the row closed', async ($, on) => {
@@ -172,7 +172,7 @@ test('other drafts leave the row closed', async ($, on) => {
   const ui = await band($)
 
   // part of a line, a draft with its names line, and a fill by a plugin
-  for (const [text, kind] of [['look ok', 'history'], ['ok\n\n+ read-only', 'history'], ['ok', 'plugin']]) {
+  for (const [text, kind] of [['look ok', 'history'], ['ok\n\n+garnish read-only', 'history'], ['ok', 'plugin']]) {
     await changed($, text!, kind)
     expect(await labels(ui)).toEqual([])
   }

@@ -57,27 +57,23 @@ export function badName(name: string): string | undefined {
   return name.includes(',') ? 'comma in the name' : undefined
 }
 
-// A last line `+ a, b` of known names only, and the text above it.
+const MARK = '+garnish'
+
+// A last line `+garnish a b`, and the text above it. Names may be short, as for /garnish.
 export function readNamesLine(text: string, known: readonly string[]) {
   const trimmed = text.trimEnd()
   const cut = trimmed.lastIndexOf('\n')
-  const line = trimmed.slice(cut + 1)
+  const [mark, ...words] = trimmed.slice(cut + 1).split(/[\s,]+/).filter(Boolean)
 
-  if (!line.startsWith('+ ')) {
+  if (mark !== MARK || words.length === 0) {
     return undefined
   }
 
-  const names = line.slice(2).split(',').map(n => n.trim())
-
-  if (!names.every(n => known.includes(n))) {
-    return undefined
-  }
-
-  return { names, body: trimmed.slice(0, Math.max(cut, 0)).trimEnd() }
+  return { ...matchNames(words, known), body: trimmed.slice(0, Math.max(cut, 0)).trimEnd() }
 }
 
 export function writeNamesLine(body: string, names: readonly string[]): string {
-  const line = `+ ${names.join(', ')}`
+  const line = `${MARK} ${names.join(' ')}`
 
   return body === '' ? line : `${body}\n\n${line}`
 }

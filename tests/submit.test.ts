@@ -27,7 +27,7 @@ test('a plain prompt gets one context entry and the names', async ($, on) => {
   await ui.press({ key: 'clarify-intent' })
   await submit($, 'go')
 
-  expect(w.submitted[0]?.text).toBe('go\n\n+ clarify-intent, read-only')
+  expect(w.submitted[0]?.text).toBe('go\n\n+garnish clarify-intent read-only')
   expect(w.submitted[0]?.context).toHaveLength(1)
   expect(w.submitted[0]?.context?.[0]).toContain('as if typed there')
   expect(w.submitted[0]?.context?.[0]).toContain('<snippet name="clarify-intent">\nASK first\n</snippet>')
@@ -45,7 +45,7 @@ test('a bridge prompt takes them too', async ($, on) => {
   await garnish($, 'read')
   await submit($, 'go', 'bridge')
 
-  expect(w.submitted[0]?.text).toContain('+ read-only')
+  expect(w.submitted[0]?.text).toContain('+garnish read-only')
 })
 
 test('a command keeps its text and the names are a toast', async ($, on) => {
@@ -127,9 +127,9 @@ test('used names are listed once, and state is kept with the transcript', async 
 test('a names line that came back takes its snippets again, written once', async ($, on) => {
   const w = world(on)
   await start($)
-  await submit($, 'slow question\n\n+ read-only')
+  await submit($, 'slow question\n\n+garnish read-only')
 
-  expect(w.submitted[0]?.text).toBe('slow question\n\n+ read-only')
+  expect(w.submitted[0]?.text).toBe('slow question\n\n+garnish read-only')
   expect(w.submitted[0]?.context?.[0]).toContain('<snippet name="read-only">')
 })
 
@@ -137,9 +137,9 @@ test('the names line and the ticks are joined into one line', async ($, on) => {
   const w = world(on)
   await start($)
   await garnish($, 'clarify')
-  await submit($, 'go\n+ read-only\n')
+  await submit($, 'go\n+garnish read-only\n')
 
-  expect(w.submitted[0]?.text).toBe('go\n\n+ clarify-intent, read-only')
+  expect(w.submitted[0]?.text).toBe('go\n\n+garnish clarify-intent read-only')
   expect(w.submitted[0]?.context?.[0]).toContain('<snippet name="clarify-intent">')
   expect(w.submitted[0]?.context?.[0]).toContain('<snippet name="read-only">')
 })
@@ -148,28 +148,48 @@ test('a names line typed alone counts, with the row closed too', async ($, on) =
   const w = world(on)
   await start($)
   await garnish($)
-  await submit($, '+ read-only, clarify-intent')
+  await submit($, '+garnish read-only, clarify-intent')
 
-  expect(w.submitted[0]?.text).toBe('+ clarify-intent, read-only')
+  expect(w.submitted[0]?.text).toBe('+garnish clarify-intent read-only')
   expect(w.submitted[0]?.context).toHaveLength(1)
 })
 
-test('a line with an unknown name is ordinary text', async ($, on) => {
+test('a names line may be short and use commas', async ($, on) => {
+  const w = world(on)
+  await start($)
+  await submit($, 'go\n+garnish read, clar,')
+
+  expect(w.submitted[0]?.text).toBe('go\n\n+garnish clarify-intent read-only')
+  expect(w.toasts).toEqual([])
+})
+
+test('a names line with a wrong name sends nothing along and says so', async ($, on) => {
+  const w = world(on)
+  await start($)
+  await submit($, 'go\n+garnish read-only milk')
+
+  expect(w.submitted[0]).toEqual({ text: 'go\n+garnish read-only milk', context: undefined })
+  expect(w.toasts).toEqual(['garnish: the +garnish line was not used. unknown: milk'])
+})
+
+test('any other line is ordinary text', async ($, on) => {
   const w = world(on)
   await start($)
 
-  for (const text of ['go\n\n+ read-only, milk', 'go\n+ read', 'go\n+ read-only,', '+ read-only\nand more']) {
+  for (const text of ['go\n\n+ read-only', 'go +garnish read-only', 'go\n+garnish', '+garnished read-only', '+garnish read-only\nand more']) {
     await submit($, text)
     expect(w.submitted.at(-1)).toEqual({ text, context: undefined })
   }
+
+  expect(w.toasts).toEqual([])
 })
 
 test('the names line of a command is left alone', async ($, on) => {
   const w = world(on)
   await start($)
-  await submit($, '/review x\n+ read-only', 'composer', { name: 'review', args: 'x' })
+  await submit($, '/review x\n+garnish read-only', 'composer', { name: 'review', args: 'x' })
 
-  expect(w.submitted[0]).toEqual({ text: '/review x\n+ read-only', context: undefined })
+  expect(w.submitted[0]).toEqual({ text: '/review x\n+garnish read-only', context: undefined })
 })
 
 test('another mod\'s context is kept', async ($, on) => {
@@ -305,7 +325,7 @@ test('a tick made while a prompt is on its way stays, and the row open', async (
 
   w.waiting = undefined
   await submit($, 'two')
-  expect(w.submitted[1]?.text).toBe('two\n\n+ read-only')
+  expect(w.submitted[1]?.text).toBe('two\n\n+garnish read-only')
   expect(await labels(ui)).toEqual([])
   await ui.unmount()
 })
