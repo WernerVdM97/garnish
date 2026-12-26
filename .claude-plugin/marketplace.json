@@ -11,7 +11,7 @@
       "name": "garnish",
       "source": "./",
       "description": "Tick-box prompt snippets above the prompt. /garnish opens the picker.",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "homepage": "https://github.com/WernerVdM97/garnish",
       "license": "MIT"
     }
