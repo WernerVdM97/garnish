@@ -1,6 +1,6 @@
 {
   "name": "garnish",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Tick-box prompt snippets above the prompt: the ticked ones go along with your next prompt.",
   "author": {
     "name": "WernerVdM97"
