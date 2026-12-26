@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { band, doctor, garnish, labels, start, submit, world, YOURS } from './kit'
+import { band, doctor, end, garnish, labels, start, submit, world, YOURS } from './kit'
 
 test('the picker is open at the start, sorted, one button per snippet', async ($, on) => {
   world(on)
@@ -88,7 +88,7 @@ test('after /clear the snippets are loaded and the row redrawn', async ($, on) =
   const ui = await band($)
   expect(await labels(ui)).toEqual([])
 
-  await $.classic.SessionStart({ source: 'clear' })
+  await end($, 'clear')
   expect(await labels(ui)).toHaveLength(2)
   await ui.unmount()
 })

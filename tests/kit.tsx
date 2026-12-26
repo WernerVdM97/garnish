@@ -76,7 +76,7 @@ export function world(on: On, given: Partial<World> = {}, env: Record<string, st
     return { value: { command: e.name } }
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('classic.SessionStart', () => ({}))
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
   on('ui.toast', (_, e) => {
     w.toasts.push(e.text ?? '')
     w.places.push(e.place)
@@ -126,6 +126,9 @@ export function world(on: On, given: Partial<World> = {}, env: Record<string, st
 }
 
 export const start = ($: Engine) => $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+export const end = ($: Engine, reason: string) =>
+  $.session.end({ reason, sessionId: 's1', resume: { id: 's1' } } as never)
 
 export const garnish = ($: Engine, args = '') => $.command.run({ command: 'garnish', args } as never)
 

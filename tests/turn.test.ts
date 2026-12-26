@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-import { band, changed, garnish, labels, start, submit, turnEnd, turnStart, world } from './kit'
+import { band, changed, end, garnish, labels, start, submit, turnEnd, turnStart, world } from './kit'
 
 const MID = 't1'
 
@@ -58,7 +58,7 @@ test('several pulled back at once have all their ticks', async ($, on) => {
 const forgotten: [string, ($: Engine) => Promise<unknown>][] = [
   ['its own turn starts', $ => turnStart($, 't2', 'queued\n\n+ read-only')],
   ['a turn starts with it last', $ => turnStart($, 't2', 'before\nqueued\n\n+ read-only')],
-  ['/clear', $ => $.classic.SessionStart({ source: 'clear' })],
+  ['/clear', $ => end($, 'clear')],
 ]
 
 for (const [when, happen] of forgotten) {

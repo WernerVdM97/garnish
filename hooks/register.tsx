@@ -149,9 +149,9 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // /clear resets $.state, and this is what follows it.
-  on('classic.SessionStart', async ($, e, next) => {
-    if (e.source === 'clear') {
+  // The one sign of a /clear: Claude Code keeps classic.SessionStart from a person's own plugins.
+  on('session.end', async ($, e, next) => {
+    if (e.reason === 'clear') {
       queued = []
       await load($)
     }
